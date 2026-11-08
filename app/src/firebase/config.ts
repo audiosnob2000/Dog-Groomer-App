@@ -2,6 +2,7 @@ import { type FirebaseOptions, initializeApp } from 'firebase/app'
 import { connectAuthEmulator, getAuth } from 'firebase/auth'
 import { connectFirestoreEmulator, initializeFirestore } from 'firebase/firestore'
 import { connectFunctionsEmulator, getFunctions } from 'firebase/functions'
+import { connectStorageEmulator, getStorage } from 'firebase/storage'
 
 /**
  * Firebase web config. This is meant to be public (per PLAN.md §5 — security
@@ -38,6 +39,7 @@ export const auth = getAuth(app)
 // actually means.
 export const db = initializeFirestore(app, { ignoreUndefinedProperties: true })
 export const functions = getFunctions(app)
+export const storage = getStorage(app)
 
 const useEmulators = import.meta.env.VITE_USE_FIREBASE_EMULATORS === 'true'
 
@@ -48,6 +50,7 @@ if (useEmulators) {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
   connectFirestoreEmulator(db, '127.0.0.1', 8080)
   connectFunctionsEmulator(functions, '127.0.0.1', 5001)
+  connectStorageEmulator(storage, '127.0.0.1', 9199)
   // eslint-disable-next-line no-console
   console.info('[firebase] Connected to local emulators (VITE_USE_FIREBASE_EMULATORS=true)')
 }

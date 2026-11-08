@@ -1,0 +1,35 @@
+rules_version = '2';
+
+// Pet photos live at businesses/{bizId}/pets/{petId}/{fileName}. Mirrors
+// firestore.rules' membership check — same "isMember(bizId)" idea, just
+// re-expressed here since Storage rules can't call into Firestore rules.
+// request.auth.token.firebase.sign_in_provider isn't needed; the Firestore
+// business doc is the single source of truth for membership, read via
+// firestore.get() the same way the Firestore rules' own isMember() does.
+//
+// Note for local testing: the firestore.get()/exists() cross-service calls
+// below are a documented, production-supported Storage Rules feature, but
+// in some sandboxed dev environments the rules runtime's internal call to
+// the Firestore emulator gets routed through an outbound network proxy and
+// fails, denying every write with a 403 that has nothing to do with the
+// rule logic itself. If local emulator uploads 403 unexpectedly, that's
+// almost certainly the cause — verify against the real deployed project.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isMember(bizId) {
+      return request.auth != null
+        && firestore.exists(/databases/(default)/documents/businesses/$(bizId))
+        && firestore.get(/databases/(default)/documents/businesses/$(bizId)).data.members[request.auth.uid] != null;
+    }
+
+    match /businesses/{bizId}/pets/{petId}/{fileName} {
+      allow read: if isMember(bizId);
+      // Cap uploads at 10 MB and require an image content type — a cheap
+      // guard against someone accidentally (or not) uploading something
+      // huge or non-photo to a bucket that's now billed (Blaze plan).
+      allow write: if isMember(bizId)
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+  }
+}

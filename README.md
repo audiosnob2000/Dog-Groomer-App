@@ -38,11 +38,11 @@ By default this uses a harmless placeholder Firebase config (`src/firebase/confi
 
 ### Connect a real Firebase project
 
-1. Create a Firebase project (Blaze plan — required later for Phase 2's Twilio/Stripe calls from Cloud Functions, even though Phase 1 doesn't need it yet; see PLAN.md §0/§1).
-2. Enable **Authentication → Email/Password** and **Firestore** (production mode; rules below apply).
+1. Create a Firebase project on the **Blaze (pay-as-you-go)** plan — required for Cloud Storage (pet photos) and later for Phase 2's Twilio/Stripe calls from Cloud Functions. Still free in practice unless usage goes well past the monthly allowances.
+2. Enable **Authentication → Email/Password**, **Firestore**, and **Storage** (all in production mode; rules below apply).
 3. Firebase console → Project settings → General → "Your apps" → add a Web app → copy the config.
 4. `cp app/.env.example app/.env.local` and fill in the six `VITE_FIREBASE_*` values.
-5. Deploy the security rules: `firebase use --add` (pick your project), then `firebase deploy --only firestore:rules,firestore:indexes`.
+5. Deploy the security rules: `firebase use --add` (pick your project), then `firebase deploy --only firestore:rules,firestore:indexes,storage`.
 6. `cd app && npm run dev`.
 
 For the GitHub Pages deploy workflow to work, add the same six values as repository secrets (Settings → Secrets and variables → Actions): `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID`.
@@ -53,7 +53,7 @@ The Firebase emulator suite lets you develop and test fully offline:
 
 ```bash
 # Terminal 1, from the repo root
-firebase emulators:start --only firestore,auth
+firebase emulators:start --only firestore,auth,storage
 
 # Terminal 2 — seed some demo households, pets and appointments
 cd scripts
@@ -67,11 +67,11 @@ echo "VITE_USE_FIREBASE_EMULATORS=true" > .env.local
 npm run dev
 ```
 
-This is also how this build was actually tested end-to-end (auth, onboarding, households/pets CRUD + CSV import, calendar/booking, Today dashboard) before being pushed.
+This is also how this build was actually tested end-to-end (auth, onboarding, households/pets CRUD + CSV import, pet photo upload/remove, calendar/booking, Today dashboard) before being pushed.
 
 ## Deploying
 
-The GitHub Actions workflow (`.github/workflows/deploy.yml`) builds `app/` and publishes it to GitHub Pages on every push to `main` — **but this repo doesn't have a `main` branch yet** (development so far has happened on feature branches). Either rename your default branch to `main` once this is merged, or edit the workflow's `branches:` list to match whatever branch you treat as production. It also needs the `FIREBASE_*` repo secrets described above, or the deployed build will fail its build step outright rather than silently shipping the placeholder config.
+The GitHub Actions workflow (`.github/workflows/deploy.yml`) builds `app/` and publishes it to GitHub Pages on every push to `main`. It also needs the `FIREBASE_*` repo secrets described above, or the deployed build will fail its build step outright rather than silently shipping the placeholder config.
 
 GitHub Pages must be enabled once, manually: repo Settings → Pages → Source → "GitHub Actions".
 
@@ -89,6 +89,8 @@ Signing into that same account through the *normal* email/password form (not the
 ## Security rules
 
 `firestore.rules` enforces one rule throughout: every read/write under `businesses/{bizId}` requires `request.auth.uid` to be a key in that business's `members` map (PLAN.md §4). Phase 1 only ever puts one `'owner'` in that map, but the map (not a bare `ownerUid` field) is there from day one so adding staff later (the salon tier PLAN.md mentions) doesn't need a rules rewrite. A few fields are blocked from client writes entirely — `subscriptionStatus`, `smsProvider`, appointment `reminderSentAt`/`followUpSentAt` — because Phase 2–4's Cloud Functions own them.
+
+`storage.rules` (pet photos, `businesses/{bizId}/pets/{petId}/*`) mirrors the same membership check by calling into Firestore from within Storage rules (`firestore.get()`/`firestore.exists()`) — a documented, production-supported feature, though some sandboxed local emulator setups route that internal call through a network proxy that blocks it, so a 403 there doesn't necessarily mean the rule is wrong; see the comment in `storage.rules`.
 
 ## Suggested next steps / automation opportunities
 

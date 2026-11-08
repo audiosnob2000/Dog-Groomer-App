@@ -12,6 +12,7 @@ import { formatCents } from '../../lib/money'
 import { formatPhoneForDisplay } from '../../lib/phone'
 import HouseholdFormModal from './HouseholdFormModal'
 import PetFormModal from './PetFormModal'
+import PetPhotoHero from './PetPhotoHero'
 
 const STATUS_LABELS: Record<string, string> = {
   booked: 'Awaiting reply',
@@ -143,10 +144,14 @@ export default function HouseholdDetailPage() {
             >
               <span
                 aria-hidden="true"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-serif text-xl leading-none"
-                style={{ background: avatar.bg, color: avatar.text }}
+                className="flex h-11 w-11 shrink-0 overflow-hidden rounded-full font-serif text-xl leading-none"
+                style={pet.photoUrls[0] ? undefined : { background: avatar.bg, color: avatar.text }}
               >
-                {pet.name.charAt(0).toUpperCase()}
+                {pet.photoUrls[0] ? (
+                  <img src={pet.photoUrls[0]} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <span className="flex h-full w-full items-center justify-center">{pet.name.charAt(0).toUpperCase()}</span>
+                )}
               </span>
               <span className="flex flex-col gap-px">
                 <span className="text-[15px] font-semibold">{pet.name}</span>
@@ -178,6 +183,8 @@ export default function HouseholdDetailPage() {
       {activePet && (
         <div className="flex gap-[22px]">
           <div className="flex min-w-0 flex-grow flex-col gap-4.5">
+            <PetPhotoHero bizId={bizId} pet={activePet} />
+
             <section className="flex flex-col gap-3.5 rounded-[18px] border border-border bg-white px-5.5 py-5">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="m-0 text-[15.5px] font-semibold tracking-tight">Groom notes</h2>
