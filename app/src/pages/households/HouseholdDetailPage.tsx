@@ -2,6 +2,7 @@ import { orderBy, query, where } from 'firebase/firestore'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import Button from '../../components/ui/Button'
+import HelpHint from '../../components/ui/HelpHint'
 import { useBusiness } from '../../contexts/BusinessContext'
 import { appointmentsCol, householdDoc, petsCol } from '../../firebase/firestore'
 import { useCollectionData } from '../../hooks/useCollectionData'
@@ -123,9 +124,12 @@ export default function HouseholdDetailPage() {
             </p>
           )}
         </div>
-        <Button variant="secondary" onClick={() => setEditHouseholdOpen(true)}>
-          Edit household
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" onClick={() => setEditHouseholdOpen(true)}>
+            Edit household
+          </Button>
+          <HelpHint align="right" text="Change the household name, add or edit a contact, or update text-message consent." />
+        </div>
       </header>
 
       <div className="flex flex-wrap items-center gap-2.5">
@@ -162,16 +166,19 @@ export default function HouseholdDetailPage() {
             </button>
           )
         })}
-        <button
-          type="button"
-          onClick={() => {
-            setEditingPet(null)
-            setPetModalOpen(true)
-          }}
-          className="flex h-[66px] items-center gap-2 rounded-2xl border border-dashed border-border px-4.5 text-[13.5px] font-medium text-ink-dim"
-        >
-          + Add a pet
-        </button>
+        <div className="flex h-[66px] items-center gap-2 rounded-2xl border border-dashed border-border px-4.5">
+          <button
+            type="button"
+            onClick={() => {
+              setEditingPet(null)
+              setPetModalOpen(true)
+            }}
+            className="text-[13.5px] font-medium text-ink-dim"
+          >
+            + Add a pet
+          </button>
+          <HelpHint text="Each pet in a household gets its own groom notes, vaccines and visit history — add every dog or cat here, not a separate household." />
+        </div>
       </div>
 
       {!activePet && (
@@ -187,7 +194,10 @@ export default function HouseholdDetailPage() {
 
             <section className="flex flex-col gap-3.5 rounded-[18px] border border-border bg-white px-5.5 py-5">
               <div className="flex items-center justify-between gap-3">
-                <h2 className="m-0 text-[15.5px] font-semibold tracking-tight">Groom notes</h2>
+                <div className="flex items-center gap-2">
+                  <h2 className="m-0 text-[15.5px] font-semibold tracking-tight">Groom notes</h2>
+                  <HelpHint text="What this pet's groomer should know every visit — blade length, face trim style, ear plucking, finishing touches." />
+                </div>
                 <button
                   type="button"
                   className="text-[13px] font-medium text-accent"
@@ -287,7 +297,10 @@ export default function HouseholdDetailPage() {
 
             <section className="flex flex-col gap-1.5 rounded-[18px] border border-border bg-white px-5 pb-2 pt-4.5">
               <div className="flex items-center justify-between gap-3 pb-2">
-                <h2 className="m-0 text-[15.5px] font-semibold tracking-tight">Vaccines</h2>
+                <div className="flex items-center gap-2">
+                  <h2 className="m-0 text-[15.5px] font-semibold tracking-tight">Vaccines</h2>
+                  <HelpHint text="Track expiration dates so the Today dashboard can flag anyone due or overdue for a shot before their appointment." />
+                </div>
                 <button
                   type="button"
                   className="text-[13px] font-medium text-accent"

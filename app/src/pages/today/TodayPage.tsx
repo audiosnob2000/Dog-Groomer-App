@@ -2,6 +2,7 @@ import { Timestamp, limit, orderBy, query, where } from 'firebase/firestore'
 import { DateTime } from 'luxon'
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
+import HelpHint from '../../components/ui/HelpHint'
 import { useBusiness } from '../../contexts/BusinessContext'
 import { appointmentsCol, householdsCol, petsCol } from '../../firebase/firestore'
 import { useCollectionData } from '../../hooks/useCollectionData'
@@ -138,15 +139,18 @@ export default function TodayPage() {
             {greeting}{ownerFirstName ? `, ${ownerFirstName}.` : '.'}
           </h1>
         </div>
-        <Link
-          to="/calendar"
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-accent bg-accent px-4 text-sm font-medium text-white no-underline hover:bg-accent-dark"
-        >
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          New booking
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            to="/calendar"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-accent bg-accent px-4 text-sm font-medium text-white no-underline hover:bg-accent-dark"
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            New booking
+          </Link>
+          <HelpHint align="right" text="This is the dashboard you'll land on every day — today's schedule at a glance, plus anything that needs attention." />
+        </div>
       </header>
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">

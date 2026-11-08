@@ -2,6 +2,7 @@ import { Timestamp, orderBy, query, where } from 'firebase/firestore'
 import { DateTime } from 'luxon'
 import { useMemo, useState } from 'react'
 import Button from '../../components/ui/Button'
+import HelpHint from '../../components/ui/HelpHint'
 import { useBusiness } from '../../contexts/BusinessContext'
 import { appointmentsCol, householdsCol, petsCol } from '../../firebase/firestore'
 import { useCollectionData } from '../../hooks/useCollectionData'
@@ -187,6 +188,7 @@ export default function CalendarPage() {
             ))}
           </div>
           <Button onClick={() => setBookingOpen(true)}>+ New booking</Button>
+          <HelpHint align="right" text="Pick a household, a pet, a date/time and services — booking only offers slots that actually fit." />
         </div>
       </header>
 

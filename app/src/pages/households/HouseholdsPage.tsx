@@ -2,6 +2,7 @@ import { orderBy, query } from 'firebase/firestore'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Button from '../../components/ui/Button'
+import HelpHint from '../../components/ui/HelpHint'
 import { useBusiness } from '../../contexts/BusinessContext'
 import { householdsCol, petsCol } from '../../firebase/firestore'
 import { useCollectionData } from '../../hooks/useCollectionData'
@@ -47,6 +48,7 @@ export default function HouseholdsPage() {
             Import CSV
           </Button>
           <Button onClick={() => setAddOpen(true)}>+ Add household</Button>
+          <HelpHint align="right" text="A household can hold several pets and contacts — a couple, a family — not just one person and one dog." />
         </div>
       </header>
 
