@@ -8,7 +8,8 @@ export async function createShop(page: Page) {
   await page.goto('login')
   await page.getByText('Create an account').click()
   await expect(page.getByLabel('Confirm password')).toBeVisible()
-  await page.getByLabel('Email').fill(`test-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`)
+  const email = `test-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`
+  await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password', { exact: true }).fill('test-password-1')
   await page.getByLabel('Confirm password').fill('test-password-1')
   await page.getByRole('button', { name: 'Create account' }).click()
@@ -23,9 +24,28 @@ export async function createShop(page: Page) {
 
   // Right after a shop is created, the local emulator sometimes reports the new
   // account as having no shop, which sends the app back to setup. Loading the
-  // page fresh avoids that, so it can't fail an unrelated test.
+  // page fresh avoids that, but only once the setup has finished saving.
+  await waitForSavedServices(page, email)
   await page.reload()
   await expect(households).toBeVisible()
+}
+
+/** Asks the emulator itself (which accepts "owner" as an admin token) what has been saved. */
+async function waitForSavedServices(page: Page, email: string) {
+  const root = 'http://127.0.0.1:8080/v1/projects/demo-project/databases/(default)/documents'
+  const list = async (path: string) => {
+    const response = await page.request.get(`${root}/${path}?pageSize=1000`, {
+      headers: { Authorization: 'Bearer owner' },
+    })
+    const body: { documents?: { name: string; fields: { email?: { stringValue: string } } }[] } = await response.json()
+    return body.documents ?? []
+  }
+  await expect
+    .poll(async () => {
+      const shop = (await list('businesses')).find((d) => d.fields.email?.stringValue === email)
+      return shop ? (await list(`businesses/${shop.name.split('/').pop()}/services`)).length : 0
+    })
+    .toBe(3)
 }
 
 /** Adds a household and leaves the browser on its page. */

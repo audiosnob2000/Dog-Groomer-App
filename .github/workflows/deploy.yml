@@ -1,10 +1,10 @@
 name: Deploy to GitHub Pages
 
-# Runs on every push to `main` (the repo's default/production branch), plus
-# manual runs via the Actions tab.
+# Tests run on pushes to `main` (the repo's default/production branch) and to
+# claude/* branches. Only `main` is published, and only if the tests pass.
 on:
   push:
-    branches: [main]
+    branches: [main, 'claude/**']
   workflow_dispatch:
 
 permissions:
@@ -13,11 +13,39 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      # The local Firebase database the tests use needs Java.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+
+      # Uses a throwaway local database, never the live one.
+      - run: npm test
+
   build:
+    needs: test
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     defaults:
       run:

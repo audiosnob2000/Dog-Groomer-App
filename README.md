@@ -26,6 +26,10 @@ firebase.json           Emulator config (Firestore rules + Auth + Firestore emul
 
 `app/` holds the frontend project (its own `package.json`); `firebase.json` and the rules/indexes files live at the repo root because that's where the Firebase CLI expects them, and because a future `functions/` directory (Phase 2's Twilio/Stripe Cloud Functions) will be a sibling of `app/`, not nested inside it.
 
+## Tests
+
+`cd app && npm test` checks the client and pet forms and booking in a real browser, against a local throwaway database (needs Java 21, and `npx playwright install chromium` once). GitHub runs them before every publish; if one fails, the live app stays as it was.
+
 ## Running it locally
 
 ```bash

@@ -32,6 +32,10 @@ test('editing a pet keeps its warning and vaccine record', async ({ page }) => {
   const dialog = page.getByRole('dialog')
   const edit = page.getByRole('button', { name: 'Edit', exact: true }).first()
 
+  // Come back to the page fresh, as on another day, so the form can't be
+  // showing what was just typed into it.
+  await page.reload()
+
   await edit.click()
   await dialog.getByLabel('Name', { exact: true }).fill('Biscuit B')
   await dialog.getByRole('button', { name: 'Save changes' }).click()
