@@ -2,6 +2,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { useBusiness } from '../../contexts/BusinessContext'
 import { useDemoMode } from '../../contexts/DemoModeContext'
+import { useFreshDemoDates } from '../../hooks/useFreshDemoDates'
 import ResetDemoDataButton from './ResetDemoDataButton'
 
 // Icon paths copied from the design mockup (Main.dc.html's sidebar) for
@@ -51,6 +52,7 @@ export default function AppLayout() {
   const { business } = useBusiness()
   const { user, signOutUser } = useAuth()
   const { isDemoReadOnly, exitReadOnlyDemo } = useDemoMode()
+  useFreshDemoDates()
   const navigate = useNavigate()
 
   const ownerInitial = (user?.email ?? '?').charAt(0).toUpperCase()

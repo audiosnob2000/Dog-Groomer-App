@@ -9,7 +9,8 @@ import type { Appointment, Contact, Pet } from '../types/models'
  * access — no admin credentials needed for a reset).
  *
  * Appointment times are relative (days from "today", at seed/reset time),
- * not fixed dates, so the demo always looks current whenever it's reset.
+ * not fixed dates. After that, demoDates.ts moves them up to today whenever
+ * the demo is opened.
  */
 
 export type DemoContact = Omit<Contact, 'smsConsentAt' | 'smsConsentSource' | 'smsOptOut'>
@@ -84,7 +85,7 @@ export const DEMO_HOUSEHOLDS: DemoHousehold[] = [
 export interface DemoAppointment {
   household: string // matches DemoHousehold.displayName
   pets: string[] // matches DemoPet.name within that household
-  /** Business days (Mon–Fri only) from today — see resetDemoData.ts's `at()`. */
+  /** Days the shop is open, counted from today — see resetDemoData.ts's `at()`. */
   dayOffset: number
   hour: number
   minute: number

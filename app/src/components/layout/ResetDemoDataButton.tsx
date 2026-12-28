@@ -20,7 +20,7 @@ export default function ResetDemoDataButton() {
     setResetting(true)
     setError(null)
     try {
-      await resetDemoData(business.id, business.timezone)
+      await resetDemoData(business)
       setConfirming(false)
       setJustReset(true)
       setTimeout(() => setJustReset(false), 3000)

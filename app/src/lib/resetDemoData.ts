@@ -1,7 +1,9 @@
-import { type DocumentReference, Timestamp, doc, getDocs, serverTimestamp, writeBatch } from 'firebase/firestore'
+import { type DocumentReference, Timestamp, doc, getDocs, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore'
 import { DateTime } from 'luxon'
 import { db } from '../firebase/config'
-import { appointmentsCol, householdsCol, petsCol, servicesCol } from '../firebase/firestore'
+import { appointmentsCol, businessDoc, householdsCol, petsCol, servicesCol } from '../firebase/firestore'
+import type { Business } from '../types/models'
+import { addOpenDays, refreshDemoDates } from './demoDates'
 import { DEMO_APPOINTMENTS, DEMO_HOUSEHOLDS } from './demoSeedData'
 
 // Firestore batches top out at 500 writes; stay comfortably under that.
@@ -24,7 +26,8 @@ async function deleteAllInChunks(refs: DocumentReference[]) {
  * other account, no special/admin access needed. Services (Bath & Brush
  * etc., created during onboarding) are left alone.
  */
-export async function resetDemoData(bizId: string, timezone: string): Promise<void> {
+export async function resetDemoData(business: Business): Promise<void> {
+  const { id: bizId, timezone } = business
   const [householdsSnap, petsSnap, appointmentsSnap, servicesSnap] = await Promise.all([
     getDocs(householdsCol(bizId)),
     getDocs(petsCol(bizId)),
@@ -88,24 +91,10 @@ export async function resetDemoData(bizId: string, timezone: string): Promise<vo
     await batch.commit()
   }
 
-  // dayOffset counts business days (Mon–Fri only), not calendar days, so
-  // the demo never books an appointment on a day the shop is closed and
-  // the whole set stays within one business week no matter which day of
-  // the week "Reset demo data" gets clicked on.
-  function addBusinessDays(start: DateTime, offset: number): DateTime {
-    let d = start
-    const step = offset >= 0 ? 1 : -1
-    for (let remaining = Math.abs(offset); remaining > 0; ) {
-      d = d.plus({ days: step })
-      if (d.weekday <= 5) remaining -= 1
-    }
-    return d
-  }
-
+  // dayOffset counts days the shop is open, so the demo's other days never
+  // land on a closed one. Day 0 is always today, even on a weekend.
   function at(dayOffset: number, hour: number, minute: number) {
-    const now = DateTime.now().setZone(timezone)
-    const today = now.weekday > 5 ? addBusinessDays(now, -1) : now // reset clicked on a weekend
-    return addBusinessDays(today, dayOffset).set({ hour, minute, second: 0, millisecond: 0 })
+    return addOpenDays(DateTime.now().setZone(timezone), dayOffset, business.hours).set({ hour, minute, second: 0, millisecond: 0 })
   }
 
   for (let i = 0; i < DEMO_APPOINTMENTS.length; i += BATCH_SIZE) {
@@ -145,4 +134,8 @@ export async function resetDemoData(bizId: string, timezone: string): Promise<vo
     }
     await batch.commit()
   }
+
+  // Fill in the rest of this week and next around the standard appointments.
+  await updateDoc(businessDoc(bizId), { demoDatesOn: DateTime.now().setZone(timezone).toISODate()!, demoFilled: false })
+  await refreshDemoDates(bizId)
 }

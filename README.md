@@ -90,6 +90,8 @@ To set it up:
 
 Signing into that same account through the *normal* email/password form (not the demo button) is full, unrestricted access — that's how you'd fix anything a demo visitor fiddles with, though the in-app **"Reset demo data"** button (shown in the sidebar only for that account, only outside read-only mode) is the easier way: one click wipes and recreates the standard 5-household demo dataset (`src/lib/demoSeedData.ts` / `resetDemoData.ts`).
 
+The demo's appointments and vaccine dates move up to today the first time the account is opened each day (`src/lib/demoDates.ts`), so there is always something on the calendar to show. This only ever runs for the business marked `isDemo: true`, or the one belonging to `VITE_DEMO_EMAIL`.
+
 ## Security rules
 
 `firestore.rules` enforces one rule throughout: every read/write under `businesses/{bizId}` requires `request.auth.uid` to be a key in that business's `members` map (PLAN.md §4). Phase 1 only ever puts one `'owner'` in that map, but the map (not a bare `ownerUid` field) is there from day one so adding staff later (the salon tier PLAN.md mentions) doesn't need a rules rewrite. A few fields are blocked from client writes entirely — `subscriptionStatus`, `smsProvider`, appointment `reminderSentAt`/`followUpSentAt` — because Phase 2–4's Cloud Functions own them.

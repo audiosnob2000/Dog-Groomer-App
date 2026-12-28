@@ -75,6 +75,10 @@ export interface Business {
    * for a low-stakes shared demo account, not a security boundary.
    */
   isDemo?: boolean
+  /** Demo only: the day (yyyy-mm-dd) its dates were last moved up to. See lib/demoDates.ts. */
+  demoDatesOn?: string
+  /** Demo only: the extra appointments have been added. */
+  demoFilled?: boolean
   createdAt: Timestamp
   updatedAt: Timestamp
 }
