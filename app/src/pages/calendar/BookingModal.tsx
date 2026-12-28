@@ -1,4 +1,4 @@
-import { Timestamp, addDoc, orderBy, query } from 'firebase/firestore'
+import { Timestamp, addDoc, getDocs, orderBy, query, where } from 'firebase/firestore'
 import { DateTime } from 'luxon'
 import { type FormEvent, useMemo, useState } from 'react'
 import Button from '../../components/ui/Button'
@@ -11,7 +11,6 @@ import { useCollectionData } from '../../hooks/useCollectionData'
 import { simulateDemoSave } from '../../lib/demoSave'
 import { formatCents } from '../../lib/money'
 import { availableSlotsForDay } from '../../lib/scheduling'
-import type { Appointment } from '../../types/models'
 
 interface BookingModalProps {
   bizId: string
@@ -19,17 +18,23 @@ interface BookingModalProps {
   onClose: () => void
   /** Prefills the date step, e.g. from a clicked calendar day. */
   initialDate?: Date
-  /** So slot availability accounts for appointments the calendar already loaded. */
-  appointmentsForRange: Appointment[]
 }
 
-export default function BookingModal({
-  bizId,
-  open,
-  onClose,
-  initialDate,
-  appointmentsForRange,
-}: BookingModalProps) {
+function appointmentsOnDay(bizId: string, day: DateTime) {
+  return query(
+    appointmentsCol(bizId),
+    where('startAt', '>=', Timestamp.fromDate(day.startOf('day').toJSDate())),
+    where('startAt', '<=', Timestamp.fromDate(day.endOf('day').toJSDate())),
+  )
+}
+
+/** Mounts the form only while open, so the date follows the day the calendar is showing. */
+export default function BookingModal(props: BookingModalProps) {
+  if (!props.open) return null
+  return <BookingForm {...props} />
+}
+
+function BookingForm({ bizId, open, onClose, initialDate }: BookingModalProps) {
   const { business } = useBusiness()
   const { isDemoReadOnly } = useDemoMode()
   const timezone = business!.timezone
@@ -59,11 +64,20 @@ export default function BookingModal({
   const totalDurationMin = selectedServices.reduce((sum, s) => sum + s.durationMin, 0)
   const totalPrice = selectedServices.reduce((sum, s) => sum + s.price, 0)
 
+  // Ask for the chosen day's appointments directly: the calendar behind this
+  // form may be showing a different week.
+  const day = useMemo(() => DateTime.fromFormat(date, 'yyyy-MM-dd', { zone: timezone }), [date, timezone])
+  const {
+    data: dayAppointments,
+    loading: dayLoading,
+    error: dayError,
+  } = useCollectionData(useMemo(() => (day.isValid ? appointmentsOnDay(bizId, day) : null), [bizId, day]))
+  const dayHasPassed = day.isValid && day.endOf('day') < DateTime.now()
+
   const slots = useMemo(() => {
-    if (!business || totalDurationMin === 0) return []
-    const day = DateTime.fromFormat(date, 'yyyy-MM-dd', { zone: timezone })
-    return availableSlotsForDay(business, appointmentsForRange, day, totalDurationMin)
-  }, [business, appointmentsForRange, date, timezone, totalDurationMin])
+    if (!business || !day.isValid || totalDurationMin === 0) return []
+    return availableSlotsForDay(business, dayAppointments, day, totalDurationMin)
+  }, [business, dayAppointments, day, totalDurationMin])
 
   function togglePet(id: string) {
     setPetIds((prev) => (prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]))
@@ -105,6 +119,20 @@ export default function BookingModal({
     try {
       const start = DateTime.fromISO(selectedSlot, { zone: timezone })
       const end = start.plus({ minutes: totalDurationMin })
+
+      // Check again at the moment of saving: the time may have been booked or passed.
+      const latest = await getDocs(appointmentsOnDay(bizId, start))
+      const stillOpen = availableSlotsForDay(
+        business!,
+        latest.docs.map((d) => d.data()),
+        start,
+        totalDurationMin,
+      ).some((slot) => slot.toMillis() === start.toMillis())
+      if (!stillOpen) {
+        setSelectedSlot(null)
+        setError('That time is no longer open. Pick another.')
+        return
+      }
 
       await addDoc(appointmentsCol(bizId), {
         id: '',
@@ -226,9 +254,15 @@ export default function BookingModal({
         {totalDurationMin > 0 && (
           <div>
             <span className="mb-1 block text-xs text-ink-muted">Available times</span>
-            {slots.length === 0 ? (
+            {dayError ? (
+              <p className="text-sm text-danger-text">{dayError}</p>
+            ) : dayLoading ? (
+              <p className="text-sm text-ink-muted">Checking the calendar…</p>
+            ) : slots.length === 0 ? (
               <p className="text-sm text-ink-muted">
-                No slots long enough for {totalDurationMin} minutes on this day.
+                {dayHasPassed
+                  ? 'That day has passed.'
+                  : `No open times long enough for ${totalDurationMin} minutes on this day.`}
               </p>
             ) : (
               <div className="flex max-h-40 flex-wrap gap-2 overflow-y-auto">

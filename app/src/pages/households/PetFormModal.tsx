@@ -1,4 +1,5 @@
-import { Timestamp, addDoc, doc, serverTimestamp, updateDoc } from 'firebase/firestore'
+import { Timestamp, addDoc, deleteField, doc, serverTimestamp, updateDoc } from 'firebase/firestore'
+import { DateTime } from 'luxon'
 import { type FormEvent, useState } from 'react'
 import Button from '../../components/ui/Button'
 import DemoSavedNotice from '../../components/ui/DemoSavedNotice'
@@ -18,7 +19,7 @@ function toDraftVaccines(pet?: Pet | null): DraftVaccine[] {
   if (!pet) return []
   return pet.vaccines.map((v) => ({
     type: v.type,
-    expiresOn: v.expiresOn.toDate().toISOString().slice(0, 10),
+    expiresOn: DateTime.fromJSDate(v.expiresOn.toDate()).toFormat('yyyy-MM-dd'),
   }))
 }
 
@@ -30,14 +31,20 @@ interface PetFormModalProps {
   pet?: Pet | null
 }
 
-export default function PetFormModal({ bizId, householdId, open, onClose, pet }: PetFormModalProps) {
+/** Mounts the form only while open, so it always starts from the pet being edited (or blank). */
+export default function PetFormModal(props: PetFormModalProps) {
+  if (!props.open) return null
+  return <PetForm key={props.pet?.id ?? 'new'} {...props} />
+}
+
+function PetForm({ bizId, householdId, open, onClose, pet }: PetFormModalProps) {
   const { isDemoReadOnly } = useDemoMode()
   const isEditing = Boolean(pet)
   const [name, setName] = useState(pet?.name ?? '')
   const [breed, setBreed] = useState(pet?.breed ?? '')
   const [sex, setSex] = useState<Pet['sex']>(pet?.sex ?? 'unknown')
   const [weightLb, setWeightLb] = useState(pet?.weightLb?.toString() ?? '')
-  const [rebookEveryWeeks, setRebookEveryWeeks] = useState(pet?.rebookEveryWeeks?.toString() ?? '6')
+  const [rebookEveryWeeks, setRebookEveryWeeks] = useState(pet ? (pet.rebookEveryWeeks?.toString() ?? '') : '6')
   const [body, setBody] = useState(pet?.groomNotes?.body ?? '')
   const [face, setFace] = useState(pet?.groomNotes?.face ?? '')
   const [ears, setEars] = useState(pet?.groomNotes?.ears ?? '')
@@ -102,6 +109,10 @@ export default function PetFormModal({ bizId, householdId, open, onClose, pet }:
       if (pet) {
         await updateDoc(doc(petsCol(bizId), pet.id), {
           ...payload,
+          // A field left blank on an edit has to be removed, or the old value stays.
+          breed: payload.breed ?? deleteField(),
+          weightLb: payload.weightLb ?? deleteField(),
+          rebookEveryWeeks: payload.rebookEveryWeeks ?? deleteField(),
           updatedAt: serverTimestamp(),
         })
       } else {

@@ -32,6 +32,7 @@ const ACTIVE_STATUSES = new Set(['booked', 'confirmed', 'checked_in', 'in_progre
  * of `totalDurationMin` fits inside business hours without overlapping an
  * existing, non-cancelled appointment. Matches the mockup's "New booking"
  * screen: only show slots that actually fit the total service length.
+ * Times before `notBefore` (by default, now) are left out.
  */
 export function availableSlotsForDay(
   business: Business,
@@ -40,6 +41,7 @@ export function availableSlotsForDay(
   totalDurationMin: number,
   slotIncrementMin = 15,
   excludeAppointmentId?: string,
+  notBefore: DateTime = DateTime.now(),
 ): DateTime[] {
   const openInterval = openIntervalForDay(business, date)
   if (!openInterval || totalDurationMin <= 0) return []
@@ -54,7 +56,7 @@ export function availableSlotsForDay(
   while (cursor.plus({ minutes: totalDurationMin }) <= openInterval.end!) {
     const candidate = Interval.fromDateTimes(cursor, cursor.plus({ minutes: totalDurationMin }))
     const overlaps = busy.some((b) => b.overlaps(candidate))
-    if (!overlaps) slots.push(cursor)
+    if (!overlaps && cursor >= notBefore) slots.push(cursor)
     cursor = cursor.plus({ minutes: slotIncrementMin })
   }
 

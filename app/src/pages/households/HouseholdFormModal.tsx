@@ -1,4 +1,4 @@
-import { Timestamp, addDoc, doc, serverTimestamp, updateDoc } from 'firebase/firestore'
+import { Timestamp, addDoc, deleteField, doc, serverTimestamp, updateDoc } from 'firebase/firestore'
 import { type FormEvent, useState } from 'react'
 import Button from '../../components/ui/Button'
 import DemoSavedNotice from '../../components/ui/DemoSavedNotice'
@@ -15,6 +15,8 @@ interface DraftContact {
   phone: string
   email: string
   smsConsent: boolean
+  /** The saved contact this row came from, so its consent history stays with it. */
+  existing?: Contact
 }
 
 function emptyContact(): DraftContact {
@@ -28,6 +30,7 @@ function toDraftContacts(household?: Household | null): DraftContact[] {
     phone: c.phoneE164,
     email: c.email ?? '',
     smsConsent: Boolean(c.smsConsentAt) && !c.smsOptOut,
+    existing: c,
   }))
 }
 
@@ -39,7 +42,13 @@ interface HouseholdFormModalProps {
   household?: Household | null
 }
 
-export default function HouseholdFormModal({
+/** Mounts the form only while open, so it always starts from the saved household (or blank). */
+export default function HouseholdFormModal(props: HouseholdFormModalProps) {
+  if (!props.open) return null
+  return <HouseholdForm key={props.household?.id ?? 'new'} {...props} />
+}
+
+function HouseholdForm({
   bizId,
   open,
   onClose,
@@ -91,8 +100,8 @@ export default function HouseholdFormModal({
     }
 
     try {
-      const contactRecords: Contact[] = validContacts.map((c, i) => {
-        const existing = household?.contacts[i]
+      const contactRecords: Contact[] = validContacts.map((c) => {
+        const existing = c.existing
         const record: Contact = {
           name: c.name.trim(),
           phoneE164: normalizeUsPhoneE164(c.phone),
@@ -109,7 +118,7 @@ export default function HouseholdFormModal({
       if (household) {
         await updateDoc(doc(householdsCol(bizId), household.id), {
           displayName: displayName.trim(),
-          notes: notes.trim() || undefined,
+          notes: notes.trim() || deleteField(),
           contacts: contactRecords,
           updatedAt: serverTimestamp(),
         })

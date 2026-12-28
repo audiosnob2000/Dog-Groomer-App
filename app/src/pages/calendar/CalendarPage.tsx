@@ -237,7 +237,6 @@ export default function CalendarPage() {
         open={bookingOpen}
         onClose={() => setBookingOpen(false)}
         initialDate={anchor.toJSDate()}
-        appointmentsForRange={appointments}
       />
     </div>
   )
