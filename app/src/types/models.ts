@@ -112,6 +112,7 @@ export interface GroomNotes {
   face?: string
   ears?: string
   finish?: string
+  other?: string
 }
 
 export interface Vaccine {

@@ -31,6 +31,8 @@
   --color-warn-text: #7a5810;
   --color-danger-soft: #f5e4da; /* unpaid pill bg */
   --color-danger-text: #9c4a2a;
+  --color-expired-soft: #f9deda; /* expired-vaccine pill bg */
+  --color-expired-text: #8e1f14;
 
   --color-dark-text: #f6f3ed; /* text on the dark (--color-ink) card */
   --color-dark-accent-text: #cfe0d2;

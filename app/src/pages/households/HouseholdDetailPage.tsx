@@ -12,7 +12,8 @@ import { formatDate, formatDateTime, vaccineStatus } from '../../lib/datetime'
 import { formatCents } from '../../lib/money'
 import { formatPhoneForDisplay } from '../../lib/phone'
 import HouseholdFormModal from './HouseholdFormModal'
-import PetFormModal, { type PetSection } from './PetFormModal'
+import PetFormModal from './PetFormModal'
+import type { PetSection } from './petDraft'
 import PetPhotoHero from './PetPhotoHero'
 
 const STATUS_LABELS: Record<string, string> = {
@@ -223,6 +224,12 @@ export default function HouseholdDetailPage() {
                       </div>
                     ) : null,
                   )}
+                  {activePet.groomNotes.other && (
+                    <div className="col-span-full flex flex-col gap-1 rounded-xl bg-page px-3.5 py-3">
+                      <span className="text-xs text-ink-muted">Anything else</span>
+                      <span className="whitespace-pre-line text-sm font-medium">{activePet.groomNotes.other}</span>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <p className="text-sm text-ink-muted">
@@ -336,7 +343,7 @@ export default function HouseholdDetailPage() {
                             ? 'bg-accent-soft text-accent-soft-text'
                             : status === 'expiring'
                               ? 'bg-warn-soft text-warn-text'
-                              : 'bg-danger-soft text-danger-text'
+                              : 'bg-expired-soft text-expired-text'
                         }`}
                       >
                         {status === 'ok' ? 'Current' : status === 'expiring' ? 'Due soon' : 'Expired'}

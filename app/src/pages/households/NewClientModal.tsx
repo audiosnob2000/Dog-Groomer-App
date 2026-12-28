@@ -5,12 +5,15 @@ import Button from '../../components/ui/Button'
 import DemoSavedNotice from '../../components/ui/DemoSavedNotice'
 import Modal from '../../components/ui/Modal'
 import TextField from '../../components/ui/TextField'
+import { useBusiness } from '../../contexts/BusinessContext'
 import { useDemoMode } from '../../contexts/DemoModeContext'
 import { db } from '../../firebase/config'
 import { householdsCol, petsCol } from '../../firebase/firestore'
 import { simulateDemoSave } from '../../lib/demoSave'
 import { normalizeUsPhoneE164 } from '../../lib/phone'
 import type { Contact } from '../../types/models'
+import PetFields from './PetFields'
+import { isBlankPet, petDraftToFields, petProblem, toPetDraft } from './petDraft'
 
 interface NewClientModalProps {
   bizId: string
@@ -25,6 +28,8 @@ export default function NewClientModal(props: NewClientModalProps) {
 }
 
 function NewClientForm({ bizId, open, onClose }: NewClientModalProps) {
+  const { business } = useBusiness()
+  const timezone = business!.timezone
   const { isDemoReadOnly } = useDemoMode()
   const navigate = useNavigate()
   const [owner, setOwner] = useState('')
@@ -32,14 +37,10 @@ function NewClientForm({ bizId, open, onClose }: NewClientModalProps) {
   const [textsOk, setTextsOk] = useState(false)
   const [email, setEmail] = useState<string | null>(null) // null = field not shown
   const [second, setSecond] = useState<{ name: string; phone: string } | null>(null)
-  const [pets, setPets] = useState([{ name: '', breed: '' }])
+  const [pets, setPets] = useState(() => [toPetDraft()])
   const [saving, setSaving] = useState(false)
   const [demoSaved, setDemoSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  function updatePet(i: number, patch: Partial<{ name: string; breed: string }>) {
-    setPets((prev) => prev.map((p, n) => (n === i ? { ...p, ...patch } : p)))
-  }
 
   async function save(thenBook: boolean) {
     setError(null)
@@ -47,8 +48,15 @@ function NewClientForm({ bizId, open, onClose }: NewClientModalProps) {
     if (second && Boolean(second.name.trim()) !== Boolean(second.phone.trim())) {
       return setError('Add both a name and a phone number for the second person, or leave both blank.')
     }
-    if (pets.some((p) => p.breed.trim() && !p.name.trim())) return setError('Add the pet’s name too.')
-    const namedPets = pets.filter((p) => p.name.trim())
+    // A pet box nobody touched is skipped; one with anything in it has to be complete.
+    const namedPets = pets.filter((p) => !isBlankPet(p))
+    for (const pet of namedPets) {
+      const problem = petProblem(pet)
+      if (!problem) continue
+      setPets(pets.map((p) => (p === pet ? { ...p, section: problem.section } : p)))
+      const which = pets.length > 1 ? `Pet ${pets.indexOf(pet) + 1}: ` : ''
+      return setError(which + problem.message)
+    }
     if (thenBook && namedPets.length === 0) return setError('Add a pet’s name to book a visit.')
 
     setSaving(true)
@@ -86,11 +94,7 @@ function NewClientForm({ bizId, open, onClose }: NewClientModalProps) {
         batch.set(petRef, {
           id: petRef.id,
           householdId: clientRef.id,
-          name: pet.name.trim(),
-          breed: pet.breed.trim() || undefined,
-          rebookEveryWeeks: 6,
-          handlingFlags: [],
-          vaccines: [],
+          ...petDraftToFields(pet),
           photoUrls: [],
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
@@ -154,12 +158,15 @@ function NewClientForm({ bizId, open, onClose }: NewClientModalProps) {
         <section className="space-y-3 border-t border-border-soft pt-4">
           <h3 className="text-sm font-semibold text-ink">Pets</h3>
           {pets.map((pet, i) => (
-            <div key={i} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <TextField label="Pet’s name" placeholder="e.g. Pepper" value={pet.name} onChange={(e) => updatePet(i, { name: e.target.value })} />
-              <TextField label="Breed" value={pet.breed} onChange={(e) => updatePet(i, { breed: e.target.value })} />
-            </div>
+            <PetFields
+              key={i}
+              value={pet}
+              onChange={(next) => setPets((prev) => prev.map((p, at) => (at === i ? next : p)))}
+              timezone={timezone}
+              label={`Pet ${i + 1}`}
+            />
           ))}
-          <Button type="button" variant="secondary" onClick={() => setPets((prev) => [...prev, { name: '', breed: '' }])}>
+          <Button type="button" variant="secondary" onClick={() => setPets((prev) => [...prev, toPetDraft()])}>
             + Another pet
           </Button>
         </section>

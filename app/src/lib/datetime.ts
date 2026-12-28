@@ -31,9 +31,12 @@ export function formatRelativeDay(ts: Timestamp, timezone: string): string {
 
 const VACCINE_WARNING_DAYS = 30
 
-export function vaccineStatus(expiresOn: Timestamp, timezone: string): 'expired' | 'expiring' | 'ok' {
-  const now = DateTime.now().setZone(timezone)
-  const expiry = toBusinessDateTime(expiresOn, timezone)
+export type VaccineStatus = 'expired' | 'expiring' | 'ok'
+
+/** Counts whole days, so a vaccine is still good on its last day. */
+export function vaccineStatus(expiresOn: Timestamp, timezone: string): VaccineStatus {
+  const now = DateTime.now().setZone(timezone).startOf('day')
+  const expiry = toBusinessDateTime(expiresOn, timezone).startOf('day')
   const daysLeft = expiry.diff(now, 'days').days
   if (daysLeft < 0) return 'expired'
   if (daysLeft <= VACCINE_WARNING_DAYS) return 'expiring'

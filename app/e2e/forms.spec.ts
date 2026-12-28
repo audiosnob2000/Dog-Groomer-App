@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { addClient, addPet, createShop } from './helpers'
+import { DateTime } from 'luxon'
+import { addClient, addPet, createShop, TIMEZONE } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await createShop(page)
@@ -92,4 +93,60 @@ test('a vaccine without a date is not quietly dropped, and Add a pet starts blan
   await expect(dialog.getByLabel('Pet’s name')).toHaveValue('')
   await dialog.getByRole('button', { name: /^Vaccines/ }).click()
   await expect(dialog.getByLabel('DHPP good until')).toHaveCount(0)
+})
+
+test('warnings, groom notes and vaccines go in with a new client', async ({ page }) => {
+  await page.getByRole('link', { name: /clients/i }).first().click()
+  await page.getByRole('button', { name: '+ New client' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Name', { exact: true }).fill('Jamie Fox')
+  await dialog.getByLabel('Mobile phone').fill('5550107788')
+  await dialog.getByRole('button', { name: 'May bite' }).click()
+  await dialog.getByRole('button', { name: 'Save client' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('name')
+
+  await dialog.getByLabel('Pet’s name').fill('Pepper')
+  await dialog.getByRole('button', { name: /^Groom notes/ }).click()
+  await dialog.getByLabel('Body').fill('#5 blade')
+  await dialog.getByLabel('Anything else').fill('Leave the tail long')
+  await dialog.getByRole('button', { name: /^Vaccines/ }).click()
+  await dialog.getByRole('button', { name: 'Rabies', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Save client' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('Rabies')
+  await dialog.getByLabel('Rabies good until').fill('2030-05-04')
+  // A second pet box that is never filled in is ignored.
+  await dialog.getByRole('button', { name: '+ Another pet' }).click()
+  await dialog.getByRole('button', { name: 'Save client' }).click()
+  await expect(dialog).toBeHidden()
+
+  await page.reload()
+  await expect(page.getByText('Leave the tail long')).toBeVisible()
+  await page.getByRole('button', { name: 'Edit', exact: true }).first().click()
+  await expect(dialog.getByRole('button', { name: 'May bite' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(dialog.getByRole('button', { name: /^Groom notes/ })).toContainText('#5 blade, Leave the tail long')
+  await dialog.getByRole('button', { name: /^Vaccines/ }).click()
+  await expect(dialog.getByLabel('Rabies good until')).toHaveValue('2030-05-04')
+})
+
+test.describe('vaccine warnings', () => {
+  test.use({ timezoneId: TIMEZONE })
+
+  test('a vaccine is flagged from 30 days before it runs out', async ({ page }) => {
+    await addClient(page)
+    await page.getByRole('button', { name: '+ Add a pet' }).click()
+    const dialog = page.getByRole('dialog')
+    const line = dialog.getByRole('button', { name: /^Vaccines/ })
+    await line.click()
+    await dialog.getByRole('button', { name: 'Rabies', exact: true }).click()
+    const today = DateTime.now().setZone(TIMEZONE)
+    for (const [days, text] of [
+      [31, 'Rabies'],
+      [30, 'Rabies due soon'],
+      [0, 'Rabies due soon'],
+      [-1, 'Rabies expired'],
+    ] as const) {
+      await dialog.getByLabel('Rabies good until').fill(today.plus({ days }).toISODate()!)
+      await expect(line.getByText(text, { exact: true })).toBeVisible()
+    }
+  })
 })
