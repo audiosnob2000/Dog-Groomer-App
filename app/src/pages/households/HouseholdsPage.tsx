@@ -9,7 +9,7 @@ import { useCollectionData } from '../../hooks/useCollectionData'
 import { avatarColorFor } from '../../lib/avatarColors'
 import { formatPhoneForDisplay } from '../../lib/phone'
 import CsvImportModal from './CsvImportModal'
-import HouseholdFormModal from './HouseholdFormModal'
+import NewClientModal from './NewClientModal'
 
 export default function HouseholdsPage() {
   const { business } = useBusiness()
@@ -42,13 +42,13 @@ export default function HouseholdsPage() {
   return (
     <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="font-serif text-4xl font-normal leading-none tracking-tight">Households</h1>
+        <h1 className="font-serif text-4xl font-normal leading-none tracking-tight">Clients</h1>
         <div className="flex gap-2.5">
           <Button variant="secondary" onClick={() => setImportOpen(true)}>
             Import CSV
           </Button>
-          <Button onClick={() => setAddOpen(true)}>+ Add household</Button>
-          <HelpHint align="right" text="A household can hold several pets and contacts — a couple, a family — not just one person and one dog." />
+          <Button onClick={() => setAddOpen(true)}>+ New client</Button>
+          <HelpHint align="right" text="One client can have several pets and a second contact, such as a partner." />
         </div>
       </header>
 
@@ -59,8 +59,8 @@ export default function HouseholdsPage() {
         </svg>
         <input
           type="search"
-          aria-label="Search households"
-          placeholder="Search by household, contact name or phone…"
+          aria-label="Search clients"
+          placeholder="Search by client name or phone…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="min-w-0 flex-grow border-0 bg-transparent text-sm text-ink outline-none"
@@ -72,8 +72,8 @@ export default function HouseholdsPage() {
       {!loading && filtered.length === 0 && (
         <div className="rounded-[18px] border border-dashed border-border p-8 text-center text-sm text-ink-muted">
           {households.length === 0
-            ? 'No households yet. Add your first one, or import a client list from CSV.'
-            : 'No households match your search.'}
+            ? 'No clients yet. Add your first one, or import a client list from CSV.'
+            : 'No clients match your search.'}
         </div>
       )}
 
@@ -112,7 +112,7 @@ export default function HouseholdsPage() {
         })}
       </ul>
 
-      <HouseholdFormModal bizId={bizId} open={addOpen} onClose={() => setAddOpen(false)} />
+      <NewClientModal bizId={bizId} open={addOpen} onClose={() => setAddOpen(false)} />
       <CsvImportModal bizId={bizId} open={importOpen} onClose={() => setImportOpen(false)} />
     </div>
   )

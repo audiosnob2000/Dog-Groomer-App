@@ -1,0 +1,188 @@
+import { doc, serverTimestamp, Timestamp, writeBatch } from 'firebase/firestore'
+import { type FormEvent, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import Button from '../../components/ui/Button'
+import DemoSavedNotice from '../../components/ui/DemoSavedNotice'
+import Modal from '../../components/ui/Modal'
+import TextField from '../../components/ui/TextField'
+import { useDemoMode } from '../../contexts/DemoModeContext'
+import { db } from '../../firebase/config'
+import { householdsCol, petsCol } from '../../firebase/firestore'
+import { simulateDemoSave } from '../../lib/demoSave'
+import { normalizeUsPhoneE164 } from '../../lib/phone'
+import type { Contact } from '../../types/models'
+
+interface NewClientModalProps {
+  bizId: string
+  open: boolean
+  onClose: () => void
+}
+
+/** Owner and pets on one short form. Mounts only while open, so it always starts blank. */
+export default function NewClientModal(props: NewClientModalProps) {
+  if (!props.open) return null
+  return <NewClientForm {...props} />
+}
+
+function NewClientForm({ bizId, open, onClose }: NewClientModalProps) {
+  const { isDemoReadOnly } = useDemoMode()
+  const navigate = useNavigate()
+  const [owner, setOwner] = useState('')
+  const [phone, setPhone] = useState('')
+  const [textsOk, setTextsOk] = useState(false)
+  const [email, setEmail] = useState<string | null>(null) // null = field not shown
+  const [second, setSecond] = useState<{ name: string; phone: string } | null>(null)
+  const [pets, setPets] = useState([{ name: '', breed: '' }])
+  const [saving, setSaving] = useState(false)
+  const [demoSaved, setDemoSaved] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  function updatePet(i: number, patch: Partial<{ name: string; breed: string }>) {
+    setPets((prev) => prev.map((p, n) => (n === i ? { ...p, ...patch } : p)))
+  }
+
+  async function save(thenBook: boolean) {
+    setError(null)
+    if (!owner.trim() || !phone.trim()) return setError('Add the owner’s name and phone number to save.')
+    if (second && Boolean(second.name.trim()) !== Boolean(second.phone.trim())) {
+      return setError('Add both a name and a phone number for the second person, or leave both blank.')
+    }
+    if (pets.some((p) => p.breed.trim() && !p.name.trim())) return setError('Add the pet’s name too.')
+    const namedPets = pets.filter((p) => p.name.trim())
+    if (thenBook && namedPets.length === 0) return setError('Add a pet’s name to book a visit.')
+
+    setSaving(true)
+    if (isDemoReadOnly) {
+      setDemoSaved(true)
+      simulateDemoSave(onClose)
+      return
+    }
+
+    try {
+      const owners: Contact[] = [{ name: owner.trim(), phoneE164: normalizeUsPhoneE164(phone), smsOptOut: false }]
+      if (email?.trim()) owners[0].email = email.trim()
+      if (textsOk) {
+        owners[0].smsConsentAt = Timestamp.now()
+        owners[0].smsConsentSource = 'form'
+      }
+      // The checkbox is about the owner, so a second person gets no consent recorded.
+      if (second?.name.trim()) {
+        owners.push({ name: second.name.trim(), phoneE164: normalizeUsPhoneE164(second.phone), smsOptOut: false })
+      }
+
+      // One batch: the client and their pets are saved together or not at all.
+      const batch = writeBatch(db)
+      const clientRef = doc(householdsCol(bizId))
+      batch.set(clientRef, {
+        id: clientRef.id,
+        displayName: owner.trim(),
+        balanceCents: 0,
+        contacts: owners,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+      const petIds = namedPets.map((pet) => {
+        const petRef = doc(petsCol(bizId))
+        batch.set(petRef, {
+          id: petRef.id,
+          householdId: clientRef.id,
+          name: pet.name.trim(),
+          breed: pet.breed.trim() || undefined,
+          rebookEveryWeeks: 6,
+          handlingFlags: [],
+          vaccines: [],
+          photoUrls: [],
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+        return petRef.id
+      })
+      await batch.commit()
+      onClose()
+      if (thenBook) navigate('/calendar', { state: { book: { householdId: clientRef.id, petIds } } })
+      else navigate(`/households/${clientRef.id}`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save this client.')
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} title="New client" wide>
+      <form
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault()
+          void save(false)
+        }}
+        className="space-y-5"
+      >
+        <p className="text-sm text-ink-muted">A name and phone number are enough. The rest can wait.</p>
+
+        <section className="space-y-3">
+          <h3 className="text-sm font-semibold text-ink">Owner</h3>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <TextField label="Name" placeholder="First and last name" value={owner} onChange={(e) => setOwner(e.target.value)} />
+            <TextField label="Mobile phone" type="tel" placeholder="(555) 555-5555" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          </div>
+          <label className="flex min-h-11 items-center gap-2.5 text-sm text-ink">
+            <input type="checkbox" checked={textsOk} onChange={(e) => setTextsOk(e.target.checked)} className="h-5 w-5" />
+            They said it’s OK to text them
+          </label>
+          {email !== null && (
+            <TextField label="Email" type="email" placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+          )}
+          {second && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <TextField label="Second person’s name" value={second.name} onChange={(e) => setSecond({ ...second, name: e.target.value })} />
+              <TextField label="Their phone" type="tel" value={second.phone} onChange={(e) => setSecond({ ...second, phone: e.target.value })} />
+            </div>
+          )}
+          <div className="flex gap-2">
+            {email === null && (
+              <Button type="button" variant="secondary" onClick={() => setEmail('')}>
+                + Email
+              </Button>
+            )}
+            {!second && (
+              <Button type="button" variant="secondary" onClick={() => setSecond({ name: '', phone: '' })}>
+                + Second person
+              </Button>
+            )}
+          </div>
+        </section>
+
+        <section className="space-y-3 border-t border-border-soft pt-4">
+          <h3 className="text-sm font-semibold text-ink">Pets</h3>
+          {pets.map((pet, i) => (
+            <div key={i} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <TextField label="Pet’s name" placeholder="e.g. Pepper" value={pet.name} onChange={(e) => updatePet(i, { name: e.target.value })} />
+              <TextField label="Breed" value={pet.breed} onChange={(e) => updatePet(i, { breed: e.target.value })} />
+            </div>
+          ))}
+          <Button type="button" variant="secondary" onClick={() => setPets((prev) => [...prev, { name: '', breed: '' }])}>
+            + Another pet
+          </Button>
+        </section>
+
+        {demoSaved && <DemoSavedNotice />}
+        {error && (
+          <p role="alert" className="text-sm text-danger-text">
+            {error}
+          </p>
+        )}
+
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="button" variant="secondary" disabled={saving} onClick={() => void save(true)}>
+            Save and book a visit
+          </Button>
+          <Button type="submit" loading={saving}>
+            Save client
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}

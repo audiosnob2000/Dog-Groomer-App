@@ -1,6 +1,7 @@
 import { Timestamp, orderBy, query, where } from 'firebase/firestore'
 import { DateTime } from 'luxon'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import Button from '../../components/ui/Button'
 import HelpHint from '../../components/ui/HelpHint'
 import { useBusiness } from '../../contexts/BusinessContext'
@@ -55,7 +56,15 @@ export default function CalendarPage() {
     }
   }
   const [anchor, setAnchor] = useState<DateTime>(() => DateTime.now().setZone(timezone))
-  const [bookingOpen, setBookingOpen] = useState(false)
+  // "Save and book a visit" on a new client arrives here with who to book.
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [book, setBook] = useState<{ householdId: string; petIds: string[] } | undefined>(location.state?.book)
+  const [bookingOpen, setBookingOpen] = useState(Boolean(book))
+  useEffect(() => {
+    // Forget it, so reloading or coming back doesn't open the booking again.
+    if (location.state?.book) navigate(location.pathname, { replace: true, state: null })
+  }, [location, navigate])
 
   const range = useMemo(() => {
     if (view === 'day') return { start: anchor.startOf('day'), end: anchor.endOf('day') }
@@ -92,7 +101,7 @@ export default function CalendarPage() {
   }, [pets])
 
   function householdName(householdId: string) {
-    return householdNameById.get(householdId) ?? 'Unknown household'
+    return householdNameById.get(householdId) ?? 'Unknown client'
   }
 
   function petNames(appointment: Appointment) {
@@ -188,7 +197,7 @@ export default function CalendarPage() {
             ))}
           </div>
           <Button onClick={() => setBookingOpen(true)}>+ New booking</Button>
-          <HelpHint align="right" text="Pick a household, a pet, a date/time and services — booking only offers slots that actually fit." />
+          <HelpHint align="right" text="Pick a client, a pet, a date/time and services — booking only offers slots that actually fit." />
         </div>
       </header>
 
@@ -235,7 +244,12 @@ export default function CalendarPage() {
       <BookingModal
         bizId={bizId}
         open={bookingOpen}
-        onClose={() => setBookingOpen(false)}
+        onClose={() => {
+          setBookingOpen(false)
+          setBook(undefined)
+        }}
+        initialHouseholdId={book?.householdId}
+        initialPetIds={book?.petIds}
         initialDate={anchor.toJSDate()}
       />
     </div>

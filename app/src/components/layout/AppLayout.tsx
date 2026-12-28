@@ -19,7 +19,7 @@ const ICONS = {
 const NAV_ITEMS = [
   { to: '/', label: 'Today', end: true, icon: ICONS.today },
   { to: '/calendar', label: 'Calendar', end: false, icon: 'calendar-rect' },
-  { to: '/households', label: 'Households', end: false, icon: 'households-full' },
+  { to: '/households', label: 'Clients', end: false, icon: 'households-full' },
 ]
 
 function NavIcon({ name }: { name: string }) {

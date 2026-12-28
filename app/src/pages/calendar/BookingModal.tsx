@@ -18,6 +18,9 @@ interface BookingModalProps {
   onClose: () => void
   /** Prefills the date step, e.g. from a clicked calendar day. */
   initialDate?: Date
+  /** Prefills who is coming in, e.g. straight after adding a client. */
+  initialHouseholdId?: string
+  initialPetIds?: string[]
 }
 
 function appointmentsOnDay(bizId: string, day: DateTime) {
@@ -34,7 +37,7 @@ export default function BookingModal(props: BookingModalProps) {
   return <BookingForm {...props} />
 }
 
-function BookingForm({ bizId, open, onClose, initialDate }: BookingModalProps) {
+function BookingForm({ bizId, open, onClose, initialDate, initialHouseholdId, initialPetIds }: BookingModalProps) {
   const { business } = useBusiness()
   const { isDemoReadOnly } = useDemoMode()
   const timezone = business!.timezone
@@ -47,8 +50,8 @@ function BookingForm({ bizId, open, onClose, initialDate }: BookingModalProps) {
     useMemo(() => query(servicesCol(bizId), orderBy('name')), [bizId]),
   )
 
-  const [householdId, setHouseholdId] = useState('')
-  const [petIds, setPetIds] = useState<string[]>([])
+  const [householdId, setHouseholdId] = useState(initialHouseholdId ?? '')
+  const [petIds, setPetIds] = useState<string[]>(initialPetIds ?? [])
   const [serviceIds, setServiceIds] = useState<string[]>([])
   const [date, setDate] = useState(
     (initialDate ? DateTime.fromJSDate(initialDate) : DateTime.now()).toFormat('yyyy-MM-dd'),
@@ -103,7 +106,7 @@ function BookingForm({ bizId, open, onClose, initialDate }: BookingModalProps) {
     e.preventDefault()
     setError(null)
 
-    if (!householdId) return setError('Pick a household.')
+    if (!householdId) return setError('Pick a client.')
     if (petIds.length === 0) return setError('Pick at least one pet.')
     if (serviceIds.length === 0) return setError('Pick at least one service.')
     if (!selectedSlot) return setError('Pick a time slot.')
@@ -160,7 +163,7 @@ function BookingForm({ bizId, open, onClose, initialDate }: BookingModalProps) {
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="flex flex-col gap-1">
           <label htmlFor="booking-household" className="text-xs text-ink-muted">
-            Household
+            Client
           </label>
           <select
             id="booking-household"
@@ -171,7 +174,7 @@ function BookingForm({ bizId, open, onClose, initialDate }: BookingModalProps) {
             }}
             className="rounded-xl border border-border px-3 py-2 text-sm focus:border-accent"
           >
-            <option value="">Select a household…</option>
+            <option value="">Select a client…</option>
             {households.map((h) => (
               <option key={h.id} value={h.id}>
                 {h.displayName}
@@ -184,7 +187,7 @@ function BookingForm({ bizId, open, onClose, initialDate }: BookingModalProps) {
           <div>
             <span className="mb-1 block text-xs text-ink-muted">Pets</span>
             {petsForHousehold.length === 0 ? (
-              <p className="text-sm text-ink-muted">This household has no pets yet.</p>
+              <p className="text-sm text-ink-muted">This client has no pets yet.</p>
             ) : (
               <div className="flex flex-wrap gap-2">
                 {petsForHousehold.map((pet) => (

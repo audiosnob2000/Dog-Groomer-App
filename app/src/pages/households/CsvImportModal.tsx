@@ -47,7 +47,7 @@ export default function CsvImportModal({ bizId, open, onClose }: CsvImportModalP
     const result = parseHouseholdsCsv(text)
     if (result.rows.length === 0) {
       setError(
-        'No usable rows found. Make sure the CSV has a "household" (or "owner") column and a "phone" column.',
+        'No usable rows found. Make sure the CSV has a "client" (or "household") column and a "phone" column.',
       )
       setParsed(null)
       return
@@ -65,7 +65,7 @@ export default function CsvImportModal({ bizId, open, onClose }: CsvImportModalP
       const petsImported = groups.reduce((sum, g) => sum + g.pets.length, 0)
       simulateDemoSave(() => {
         setResult(
-          `Imported ${groups.length} households and ${petsImported} pets. (Demo mode — this wasn't actually saved.)`,
+          `Imported ${groups.length} clients and ${petsImported} pets. (Demo mode — this wasn't actually saved.)`,
         )
         setParsed(null)
         setImporting(false)
@@ -116,7 +116,7 @@ export default function CsvImportModal({ bizId, open, onClose }: CsvImportModalP
         await batch.commit()
       }
 
-      setResult(`Imported ${groups.length} households and ${petsImported} pets.`)
+      setResult(`Imported ${groups.length} clients and ${petsImported} pets.`)
       setParsed(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Import failed partway through.')
@@ -130,13 +130,13 @@ export default function CsvImportModal({ bizId, open, onClose }: CsvImportModalP
       <div className="space-y-4">
         <p className="text-sm text-ink-muted">
           Switching from another system? Export your client list as a CSV with columns like{' '}
-          <code className="rounded bg-page px-1 py-0.5 text-xs">household</code>,{' '}
+          <code className="rounded bg-page px-1 py-0.5 text-xs">client</code>,{' '}
           <code className="rounded bg-page px-1 py-0.5 text-xs">contact name</code>,{' '}
           <code className="rounded bg-page px-1 py-0.5 text-xs">phone</code>,{' '}
           <code className="rounded bg-page px-1 py-0.5 text-xs">email</code>,{' '}
           <code className="rounded bg-page px-1 py-0.5 text-xs">pet name</code>,{' '}
           <code className="rounded bg-page px-1 py-0.5 text-xs">breed</code>. One row per pet
-          — two dogs in one household get two rows.
+          — two dogs with the same client get two rows.
         </p>
 
         <input
@@ -153,12 +153,12 @@ export default function CsvImportModal({ bizId, open, onClose }: CsvImportModalP
         {parsed && (
           <div className="rounded-xl border border-border p-3">
             <p className="text-sm text-ink">
-              <strong>{fileName}</strong>: found {parsed.householdCount} households and{' '}
+              <strong>{fileName}</strong>: found {parsed.householdCount} clients and{' '}
               {parsed.petCount} pets across {parsed.rows.length} rows.
             </p>
             {parsed.skippedRows.length > 0 && (
               <p className="mt-1 text-xs text-warn-text">
-                Skipped {parsed.skippedRows.length} row(s) missing a household name or phone
+                Skipped {parsed.skippedRows.length} row(s) missing a client name or phone
                 number (rows {parsed.skippedRows.slice(0, 10).join(', ')}
                 {parsed.skippedRows.length > 10 ? ', …' : ''}).
               </p>
@@ -175,7 +175,7 @@ export default function CsvImportModal({ bizId, open, onClose }: CsvImportModalP
           </Button>
           {parsed && !result && (
             <Button type="button" onClick={() => void handleImport()} loading={importing}>
-              Import {parsed.householdCount} households
+              Import {parsed.householdCount} clients
             </Button>
           )}
         </div>

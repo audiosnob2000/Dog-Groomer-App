@@ -1,4 +1,4 @@
-import { Timestamp, addDoc, deleteField, doc, serverTimestamp, updateDoc } from 'firebase/firestore'
+import { Timestamp, deleteField, doc, serverTimestamp, updateDoc } from 'firebase/firestore'
 import { type FormEvent, useState } from 'react'
 import Button from '../../components/ui/Button'
 import DemoSavedNotice from '../../components/ui/DemoSavedNotice'
@@ -38,14 +38,14 @@ interface HouseholdFormModalProps {
   bizId: string
   open: boolean
   onClose: () => void
-  /** When set, edits this household instead of creating a new one. */
-  household?: Household | null
+  /** The client being edited. New clients use NewClientModal. */
+  household: Household
 }
 
-/** Mounts the form only while open, so it always starts from the saved household (or blank). */
+/** Edits a client. Mounts only while open, so it always starts from what's saved. */
 export default function HouseholdFormModal(props: HouseholdFormModalProps) {
   if (!props.open) return null
-  return <HouseholdForm key={props.household?.id ?? 'new'} {...props} />
+  return <HouseholdForm key={props.household.id} {...props} />
 }
 
 function HouseholdForm({
@@ -55,9 +55,8 @@ function HouseholdForm({
   household,
 }: HouseholdFormModalProps) {
   const { isDemoReadOnly } = useDemoMode()
-  const isEditing = Boolean(household)
-  const [displayName, setDisplayName] = useState(household?.displayName ?? '')
-  const [notes, setNotes] = useState(household?.notes ?? '')
+  const [displayName, setDisplayName] = useState(household.displayName)
+  const [notes, setNotes] = useState(household.notes ?? '')
   const [contacts, setContacts] = useState<DraftContact[]>(toDraftContacts(household))
   const [saving, setSaving] = useState(false)
   const [demoSaved, setDemoSaved] = useState(false)
@@ -115,38 +114,26 @@ function HouseholdForm({
         return record
       })
 
-      if (household) {
-        await updateDoc(doc(householdsCol(bizId), household.id), {
-          displayName: displayName.trim(),
-          notes: notes.trim() || deleteField(),
-          contacts: contactRecords,
-          updatedAt: serverTimestamp(),
-        })
-      } else {
-        await addDoc(householdsCol(bizId), {
-          id: '',
-          displayName: displayName.trim(),
-          notes: notes.trim() || undefined,
-          balanceCents: 0,
-          contacts: contactRecords,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        })
-      }
+      await updateDoc(doc(householdsCol(bizId), household.id), {
+        displayName: displayName.trim(),
+        notes: notes.trim() || deleteField(),
+        contacts: contactRecords,
+        updatedAt: serverTimestamp(),
+      })
       resetAndClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save this household.')
+      setError(err instanceof Error ? err.message : 'Could not save this client.')
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <Modal open={open} onClose={resetAndClose} title={isEditing ? 'Edit household' : 'Add household'} wide>
+    <Modal open={open} onClose={resetAndClose} title="Edit client" wide>
       <form onSubmit={handleSubmit} className="space-y-4">
         <TextField
-          label="Household name"
-          placeholder="e.g. Nair household"
+          label="Client name"
+          placeholder="e.g. Jamie Fox"
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
           required
@@ -228,7 +215,7 @@ function HouseholdForm({
             Cancel
           </Button>
           <Button type="submit" loading={saving}>
-            {isEditing ? 'Save changes' : 'Add household'}
+            Save changes
           </Button>
         </div>
       </form>

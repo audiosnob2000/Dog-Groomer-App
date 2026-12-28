@@ -25,7 +25,7 @@ export interface ParsedImport {
 }
 
 const HEADER_ALIASES: Record<keyof CsvRow, string[]> = {
-  household: ['household', 'household name', 'family', 'client', 'owner household'],
+  household: ['household', 'household name', 'family', 'client', 'client name', 'owner household'],
   contactName: ['contact', 'contact name', 'owner', 'owner name', 'name'],
   phone: ['phone', 'phone number', 'mobile', 'cell'],
   email: ['email', 'email address'],

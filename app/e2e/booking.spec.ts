@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { addHousehold, addPet, createShop, startBooking, weekdayNextWeek } from './helpers'
+import { addClient, addPet, createShop, startBooking, weekdayNextWeek } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await createShop(page)
-  await addHousehold(page)
+  await addClient(page)
   await addPet(page)
 })
 

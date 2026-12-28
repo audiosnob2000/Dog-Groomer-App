@@ -12,7 +12,7 @@ import { formatDate, formatDateTime, vaccineStatus } from '../../lib/datetime'
 import { formatCents } from '../../lib/money'
 import { formatPhoneForDisplay } from '../../lib/phone'
 import HouseholdFormModal from './HouseholdFormModal'
-import PetFormModal from './PetFormModal'
+import PetFormModal, { type PetSection } from './PetFormModal'
 import PetPhotoHero from './PetPhotoHero'
 
 const STATUS_LABELS: Record<string, string> = {
@@ -55,6 +55,8 @@ export default function HouseholdDetailPage() {
   const [petModalOpen, setPetModalOpen] = useState(false)
   const [editingPet, setEditingPet] = useState<(typeof pets)[number] | null>(null)
 
+  const [petSection, setPetSection] = useState<PetSection | null>(null)
+
   const activePet = pets.find((p) => p.id === activePetId) ?? pets[0] ?? null
 
   const nextVisit = useMemo(() => {
@@ -73,9 +75,9 @@ export default function HouseholdDetailPage() {
   if (!household) {
     return (
       <div className="text-sm text-ink-muted">
-        Household not found.{' '}
+        Client not found.{' '}
         <Link to="/households" className="font-medium text-accent">
-          Back to households
+          Back to clients
         </Link>
       </div>
     )
@@ -85,7 +87,7 @@ export default function HouseholdDetailPage() {
     <div className="flex flex-col gap-[22px]">
       <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[13px] text-ink-muted">
         <Link to="/households" className="text-ink-muted no-underline">
-          Households
+          Clients
         </Link>
         <span>›</span>
         <span className="text-ink">{household.displayName}</span>
@@ -126,9 +128,9 @@ export default function HouseholdDetailPage() {
         </div>
         <div className="flex items-center gap-2">
           <Button variant="secondary" onClick={() => setEditHouseholdOpen(true)}>
-            Edit household
+            Edit client
           </Button>
-          <HelpHint align="right" text="Change the household name, add or edit a contact, or update text-message consent." />
+          <HelpHint align="right" text="Change the client’s name, add or edit a contact, or update text-message consent." />
         </div>
       </header>
 
@@ -171,19 +173,20 @@ export default function HouseholdDetailPage() {
             type="button"
             onClick={() => {
               setEditingPet(null)
+              setPetSection(null)
               setPetModalOpen(true)
             }}
             className="text-[13.5px] font-medium text-ink-dim"
           >
             + Add a pet
           </button>
-          <HelpHint text="Each pet in a household gets its own groom notes, vaccines and visit history — add every dog or cat here, not a separate household." />
+          <HelpHint text="Each pet gets its own groom notes, vaccines and visit history. Add all of this client’s pets here." />
         </div>
       </div>
 
       {!activePet && (
         <div className="rounded-[18px] border border-dashed border-border p-8 text-center text-sm text-ink-muted">
-          No pets yet for this household.
+          No pets yet for this client.
         </div>
       )}
 
@@ -203,6 +206,7 @@ export default function HouseholdDetailPage() {
                   className="text-[13px] font-medium text-accent"
                   onClick={() => {
                     setEditingPet(activePet)
+                    setPetSection('notes')
                     setPetModalOpen(true)
                   }}
                 >
@@ -228,6 +232,7 @@ export default function HouseholdDetailPage() {
                     className="font-medium text-accent"
                     onClick={() => {
                       setEditingPet(activePet)
+                      setPetSection('notes')
                       setPetModalOpen(true)
                     }}
                   >
@@ -306,6 +311,7 @@ export default function HouseholdDetailPage() {
                   className="text-[13px] font-medium text-accent"
                   onClick={() => {
                     setEditingPet(activePet)
+                    setPetSection('vaccines')
                     setPetModalOpen(true)
                   }}
                 >
@@ -357,6 +363,8 @@ export default function HouseholdDetailPage() {
           open={petModalOpen}
           onClose={() => setPetModalOpen(false)}
           pet={editingPet}
+          ownerName={household.displayName}
+          initialSection={petSection}
         />
       )}
     </div>

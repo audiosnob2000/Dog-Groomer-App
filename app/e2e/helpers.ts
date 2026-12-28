@@ -15,11 +15,11 @@ export async function createShop(page: Page) {
   await page.getByRole('button', { name: 'Create account' }).click()
 
   await page.getByLabel('Shop name').fill('Test Shop')
-  const households = page.getByRole('link', { name: /households/i }).first()
+  const clients = page.getByRole('link', { name: /clients/i }).first()
   const next = page.getByRole('button', { name: /continue|next|create my shop/i }).last()
   await expect(async () => {
-    if (!(await households.isVisible())) await next.click({ timeout: 2000 })
-    await expect(households).toBeVisible({ timeout: 1000 })
+    if (!(await clients.isVisible())) await next.click({ timeout: 2000 })
+    await expect(clients).toBeVisible({ timeout: 1000 })
   }).toPass({ timeout: 45_000 })
 
   // Right after a shop is created, the local emulator sometimes reports the new
@@ -27,7 +27,7 @@ export async function createShop(page: Page) {
   // page fresh avoids that, but only once the setup has finished saving.
   await waitForSavedServices(page, email)
   await page.reload()
-  await expect(households).toBeVisible()
+  await expect(clients).toBeVisible()
 }
 
 /** Asks the emulator itself (which accepts "owner" as an admin token) what has been saved. */
@@ -48,33 +48,29 @@ async function waitForSavedServices(page: Page, email: string) {
     .toBe(3)
 }
 
-/** Adds a household and leaves the browser on its page. */
-export async function addHousehold(page: Page, notes = '') {
-  await page.getByRole('link', { name: /households/i }).first().click()
-  await page.getByRole('button', { name: /add household/i }).first().click()
+/** Adds a client with no pets yet and leaves the browser on their page. */
+export async function addClient(page: Page) {
+  await page.getByRole('link', { name: /clients/i }).first().click()
+  await page.getByRole('button', { name: '+ New client' }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Household name').fill('Nair household')
-  await dialog.getByLabel('Name', { exact: true }).fill('Priya')
-  await dialog.getByLabel('Phone').fill('5550142231')
-  await dialog.getByLabel('Notes (optional)').fill(notes)
-  await dialog.getByRole('button', { name: 'Add household' }).click()
-  await expect(dialog).toBeHidden()
-  await page.getByText('Nair household').first().click()
-  await expect(page.getByRole('button', { name: 'Edit household' })).toBeVisible()
+  await dialog.getByLabel('Name', { exact: true }).fill('Priya Nair')
+  await dialog.getByLabel('Mobile phone').fill('5550142231')
+  await dialog.getByRole('button', { name: 'Save client' }).click()
+  await expect(page.getByRole('button', { name: 'Edit client' })).toBeVisible()
 }
 
-/** Adds a pet with a handling warning and a vaccine on the household page. */
+/** Adds a pet with a handling warning and a vaccine on the client's page. */
 export async function addPet(page: Page) {
   await page.getByRole('button', { name: '+ Add a pet' }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Name', { exact: true }).fill('Biscuit')
+  await dialog.getByLabel('Pet’s name').fill('Biscuit')
   await dialog.getByLabel('Breed').fill('Poodle')
   await dialog.getByLabel('Weight (lb)').fill('40')
-  await dialog.getByLabel('Handling flags (comma-separated)').fill('muzzle for nails')
-  await dialog.getByRole('button', { name: '+ Add vaccine' }).click()
-  await dialog.getByLabel('Type').fill('Rabies')
-  await dialog.getByLabel('Expires').fill('2030-05-04')
-  await dialog.getByRole('button', { name: 'Add pet' }).click()
+  await dialog.getByRole('button', { name: 'Muzzle for nails' }).click()
+  await dialog.getByRole('button', { name: /^Vaccines/ }).click()
+  await dialog.getByRole('button', { name: 'Rabies', exact: true }).click()
+  await dialog.getByLabel('Rabies good until').fill('2030-05-04')
+  await dialog.getByRole('button', { name: 'Save pet' }).click()
   await expect(dialog).toBeHidden()
 }
 
@@ -90,7 +86,7 @@ export async function startBooking(page: Page, day: DateTime) {
   await page.getByRole('link', { name: /calendar/i }).first().click()
   await page.getByRole('button', { name: '+ New booking' }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Household').selectOption({ label: 'Nair household' })
+  await dialog.getByLabel('Client').selectOption({ label: 'Priya Nair' })
   await dialog.getByRole('button', { name: 'Biscuit' }).click()
   await dialog.getByRole('checkbox', { name: /Bath & Brush/ }).check()
   await dialog.getByLabel('Date').fill(day.toISODate()!)

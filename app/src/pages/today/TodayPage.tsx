@@ -65,7 +65,7 @@ export default function TodayPage() {
   }, [pets])
 
   function householdName(householdId: string) {
-    return householdNameById.get(householdId) ?? 'Unknown household'
+    return householdNameById.get(householdId) ?? 'Unknown client'
   }
 
   function petNames(appointment: Appointment) {
