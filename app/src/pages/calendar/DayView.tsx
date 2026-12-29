@@ -102,14 +102,15 @@ export default function DayView({ date, business, appointments, householdName, p
                 key={appt.id}
                 type="button"
                 onClick={() => onOpen(appt.id)}
-                className={`absolute left-1 right-1 flex flex-col items-start overflow-hidden rounded-[10px] px-2.5 py-1.5 text-left text-xs hover:opacity-90 ${statusColorClasses(appt)}`}
+                className={`absolute left-1 right-1 flex overflow-hidden rounded-[10px] px-2.5 ${height < 44 ? 'items-center gap-2' : 'flex-col items-start py-1.5'} text-left text-xs hover:opacity-90 ${statusColorClasses(appt)}`}
                 style={{ top, height }}
               >
-                <div className="font-semibold">
+                <span className="max-w-full shrink-0 truncate font-semibold">
                   {formatTime(appt.startAt, date.zone!.name)} · {householdName(appt.householdId)}
-                </div>
-                <div className="max-w-full shrink-0 truncate opacity-80">{petNames(appt)}</div>
-                <div className="opacity-70">{statusLabel(appt)}</div>
+                </span>
+                <span className="max-w-full truncate">
+                  {petNames(appt)} · {statusLabel(appt)}
+                </span>
               </button>
             )
           })}
