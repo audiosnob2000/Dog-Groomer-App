@@ -130,10 +130,10 @@ export default function AppLayout() {
         <div className="flex flex-col gap-1.5 rounded-[14px] border border-border bg-white p-3.5">
           <div className="flex items-center gap-2 text-[12.5px] font-medium text-ink-dim">
             <span className="h-[7px] w-[7px] rounded-full bg-border" />
-            Texting isn't set up yet
+            Automatic texting
           </div>
           <div className="text-xs leading-snug text-ink-muted">
-            Texting your clients is coming later.
+            Optional, coming later.
           </div>
         </div>
 
