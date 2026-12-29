@@ -156,6 +156,8 @@ export type PaymentStatus = 'unpaid' | 'paid' | 'partial'
 export interface AppointmentServiceLine {
   id: string
   price: number // cents, snapshot at booking time
+  /** Which pet it's for. Missing on visits booked before pets had their own services. */
+  petId?: string
 }
 
 export interface AppointmentPayment {

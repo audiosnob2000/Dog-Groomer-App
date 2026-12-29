@@ -9,6 +9,7 @@ import { useDemoMode } from '../../contexts/DemoModeContext'
 import { appointmentsCol, householdsCol, petsCol, servicesCol } from '../../firebase/firestore'
 import { useCollectionData } from '../../hooks/useCollectionData'
 import { simulateDemoSave } from '../../lib/demoSave'
+import { formatMinutes } from '../../lib/datetime'
 import { formatCents } from '../../lib/money'
 import { availableSlotsForDay } from '../../lib/scheduling'
 import { appointmentsOnDay } from '../../lib/visits'
@@ -48,7 +49,7 @@ function BookingForm({ bizId, open, onClose, onNewClient, initialDate, initialHo
 
   const [householdId, setHouseholdId] = useState(initialHouseholdId ?? '')
   const [petIds, setPetIds] = useState<string[]>(initialPetIds ?? [])
-  const [serviceIds, setServiceIds] = useState<string[]>([])
+  const [serviceIdsByPet, setServiceIdsByPet] = useState<Record<string, string[]>>({})
   const [date, setDate] = useState(
     (initialDate ? DateTime.fromJSDate(initialDate) : DateTime.now()).toFormat('yyyy-MM-dd'),
   )
@@ -58,7 +59,13 @@ function BookingForm({ bizId, open, onClose, onNewClient, initialDate, initialHo
   const [demoSaved, setDemoSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const selectedServices = services.filter((s) => serviceIds.includes(s.id))
+  // Each pet has its own services, done one pet after another.
+  const visitPets = petIds.flatMap((id) => {
+    const pet = allPets.find((p) => p.id === id)
+    return pet ? [{ pet, services: services.filter((s) => serviceIdsByPet[id]?.includes(s.id)) }] : []
+  })
+  const needsServices = visitPets.find((p) => p.services.length === 0)
+  const selectedServices = visitPets.flatMap(({ pet, services: chosen }) => chosen.map((s) => ({ ...s, petId: pet.id })))
   const totalDurationMin = selectedServices.reduce((sum, s) => sum + s.durationMin, 0)
   const totalPrice = selectedServices.reduce((sum, s) => sum + s.price, 0)
 
@@ -77,15 +84,18 @@ function BookingForm({ bizId, open, onClose, onNewClient, initialDate, initialHo
     return availableSlotsForDay(business, dayAppointments, day, totalDurationMin)
   }, [business, dayAppointments, day, totalDurationMin])
 
-  function toggleService(id: string) {
-    setServiceIds((prev) => (prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]))
+  function toggleService(petId: string, serviceId: string) {
+    setServiceIdsByPet((prev) => {
+      const ids = prev[petId] ?? []
+      return { ...prev, [petId]: ids.includes(serviceId) ? ids.filter((s) => s !== serviceId) : [...ids, serviceId] }
+    })
     setSelectedSlot(null)
   }
 
   function resetAndClose() {
     setHouseholdId('')
     setPetIds([])
-    setServiceIds([])
+    setServiceIdsByPet({})
     setSelectedSlot(null)
     setSaving(false)
     setDemoSaved(false)
@@ -98,7 +108,7 @@ function BookingForm({ bizId, open, onClose, onNewClient, initialDate, initialHo
     setError(null)
 
     if (petIds.length === 0) return setError('Pick who’s coming in.')
-    if (serviceIds.length === 0) return setError('Pick at least one service.')
+    if (needsServices) return setError(`Pick what ${needsServices.pet.name} is having done.`)
     if (!selectedSlot) return setError('Pick a time slot.')
 
     setSaving(true)
@@ -133,7 +143,7 @@ function BookingForm({ bizId, open, onClose, onNewClient, initialDate, initialHo
         petIds,
         startAt: Timestamp.fromDate(start.toJSDate()),
         endAt: Timestamp.fromDate(end.toJSDate()),
-        services: selectedServices.map((s) => ({ id: s.id, price: s.price })),
+        services: selectedServices.map((s) => ({ id: s.id, price: s.price, petId: s.petId })),
         status: 'booked',
         confirmRequested,
         payment: { status: 'unpaid', subtotal: totalPrice },
@@ -161,39 +171,60 @@ function BookingForm({ bizId, open, onClose, onNewClient, initialDate, initialHo
             onChange={(nextHouseholdId, nextPetIds) => {
               setHouseholdId(nextHouseholdId)
               setPetIds(nextPetIds)
+              setServiceIdsByPet((prev) => Object.fromEntries(nextPetIds.map((id) => [id, prev[id] ?? []])))
+              setSelectedSlot(null)
             }}
             onNewClient={onNewClient}
+            petDetails={(pet) => (
+              <fieldset className="m-0 mt-2 border-0 p-0 pb-1">
+                <legend className="mb-1.5 p-0 text-sm font-semibold text-ink">What is {pet.name} having done?</legend>
+                <div className="space-y-1.5">
+                  {services.map((service) => {
+                    const checked = serviceIdsByPet[pet.id]?.includes(service.id) ?? false
+                    return (
+                      <label
+                        key={service.id}
+                        className={`flex min-h-11 cursor-pointer items-center justify-between rounded-xl border px-3 text-sm ${
+                          checked ? 'border-accent bg-accent-soft' : 'border-border'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleService(pet.id, service.id)}
+                            className="h-5 w-5 accent-accent"
+                          />
+                          {service.name}{' '}
+                          <span className="text-xs text-ink-muted">({service.durationMin} min)</span>
+                        </span>
+                        <span className="text-ink-dim">{formatCents(service.price)}</span>
+                      </label>
+                    )
+                  })}
+                </div>
+              </fieldset>
+            )}
           />
         </div>
 
-        <div>
-          <span className="mb-1 block text-xs text-ink-muted">Services</span>
-          <div className="space-y-1">
-            {services.map((service) => (
-              <label
-                key={service.id}
-                className="flex cursor-pointer items-center justify-between rounded-xl border border-border px-3 py-2 text-sm"
-              >
-                <span className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={serviceIds.includes(service.id)}
-                    onChange={() => toggleService(service.id)}
-                    className="h-4 w-4 rounded border-border text-accent"
-                  />
-                  {service.name}{' '}
-                  <span className="text-xs text-ink-muted">({service.durationMin} min)</span>
-                </span>
-                <span className="text-ink-dim">{formatCents(service.price)}</span>
-              </label>
-            ))}
-          </div>
-          {totalDurationMin > 0 && (
-            <p className="mt-1 text-xs text-ink-muted">
-              Total: {totalDurationMin} min · {formatCents(totalPrice)}
+        {totalDurationMin > 0 && (
+          <div className="rounded-2xl bg-page px-4 py-3 text-sm">
+            {visitPets.length > 1 &&
+              visitPets.map(({ pet, services: chosen }) => (
+                <p key={pet.id} className="flex justify-between gap-3 py-0.5">
+                  <span>
+                    {pet.name}: {chosen.map((s) => s.name).join(', ') || 'nothing picked yet'}
+                  </span>
+                  {chosen.length > 0 && <span>{formatCents(chosen.reduce((sum, s) => sum + s.price, 0))}</span>}
+                </p>
+              ))}
+            <p className={`flex justify-between gap-3 text-base font-semibold ${visitPets.length > 1 ? 'mt-2 border-t border-border pt-2' : ''}`}>
+              <span>Total: {formatMinutes(totalDurationMin)}</span>
+              <span>{formatCents(totalPrice)}</span>
             </p>
-          )}
-        </div>
+          </div>
+        )}
 
         <div className="flex flex-col gap-1">
           <label htmlFor="booking-date" className="text-xs text-ink-muted">
@@ -211,7 +242,7 @@ function BookingForm({ bizId, open, onClose, onNewClient, initialDate, initialHo
           />
         </div>
 
-        {totalDurationMin > 0 && (
+        {totalDurationMin > 0 && !needsServices && (
           <div>
             <span className="mb-1 block text-xs text-ink-muted">Available times</span>
             {dayError ? (
@@ -222,7 +253,7 @@ function BookingForm({ bizId, open, onClose, onNewClient, initialDate, initialHo
               <p className="text-sm text-ink-muted">
                 {dayHasPassed
                   ? 'That day has passed.'
-                  : `No open times long enough for ${totalDurationMin} minutes on this day.`}
+                  : `No open times long enough for ${formatMinutes(totalDurationMin)} on this day.`}
               </p>
             ) : (
               <div className="flex max-h-40 flex-wrap gap-2 overflow-y-auto">

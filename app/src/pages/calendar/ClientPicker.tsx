@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Highlight from '../../components/ui/Highlight'
 import { avatarColorFor } from '../../lib/avatarColors'
@@ -15,10 +15,12 @@ interface ClientPickerProps {
   petIds: string[]
   onChange: (householdId: string, petIds: string[]) => void
   onNewClient: () => void
+  /** What goes inside a chosen pet's card, such as its services. */
+  petDetails: (pet: Pet) => ReactNode
 }
 
 /** Who a visit is for: search for one pet, then add others from the same home. */
-export default function ClientPicker({ households, pets, loading, petIds, onChange, onNewClient }: ClientPickerProps) {
+export default function ClientPicker({ households, pets, loading, petIds, onChange, onNewClient, petDetails }: ClientPickerProps) {
   const [search, setSearch] = useState('')
   const q = search.trim()
 
@@ -46,31 +48,34 @@ export default function ClientPicker({ households, pets, loading, petIds, onChan
     return (
       <div className="flex flex-col gap-2">
         {chosen.map((pet) => (
-          <div key={pet.id} data-testid="chosen-pet" className="flex items-center gap-3 rounded-2xl border border-border px-3.5 py-2.5">
-            <PetAvatar pet={pet} />
-            <div className="min-w-0 flex-grow">
-              <p className="truncate">
-                <span className="font-semibold text-ink">{pet.name}</span>
-                <span className="text-sm text-ink-muted"> · {owner}</span>
-              </p>
-              {pet.handlingFlags.length > 0 ? (
-                <p className="text-sm font-medium text-warn-text">⚠ {pet.handlingFlags.join(' · ')}</p>
-              ) : (
-                pet.breed && <p className="text-sm text-ink-muted">{pet.breed}</p>
-              )}
+          <section key={pet.id} aria-label={pet.name} data-testid="chosen-pet" className="rounded-2xl border border-border px-3.5 py-2.5">
+            <div className="flex items-center gap-3">
+              <PetAvatar pet={pet} />
+              <div className="min-w-0 flex-grow">
+                <p className="truncate">
+                  <span className="font-semibold text-ink">{pet.name}</span>
+                  <span className="text-sm text-ink-muted"> · {owner}</span>
+                </p>
+                {pet.handlingFlags.length > 0 ? (
+                  <p className="text-sm font-medium text-warn-text">⚠ {pet.handlingFlags.join(' · ')}</p>
+                ) : (
+                  pet.breed && <p className="text-sm text-ink-muted">{pet.breed}</p>
+                )}
+              </div>
+              <button
+                type="button"
+                aria-label={chosen.length > 1 ? `Remove ${pet.name}` : undefined}
+                onClick={() => {
+                  setSearch('')
+                  onChange(householdId, petIds.filter((id) => id !== pet.id))
+                }}
+                className="h-11 shrink-0 px-2 text-sm font-medium text-accent"
+              >
+                {chosen.length > 1 ? 'Remove' : 'Change'}
+              </button>
             </div>
-            <button
-              type="button"
-              aria-label={chosen.length > 1 ? `Remove ${pet.name}` : undefined}
-              onClick={() => {
-                setSearch('')
-                onChange(householdId, petIds.filter((id) => id !== pet.id))
-              }}
-              className="h-11 shrink-0 px-2 text-sm font-medium text-accent"
-            >
-              {chosen.length > 1 ? 'Remove' : 'Change'}
-            </button>
-          </div>
+            {petDetails(pet)}
+          </section>
         ))}
         {others.length > 0 && (
           <div className="flex flex-wrap gap-2">

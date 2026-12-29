@@ -158,7 +158,10 @@ function Visit({ appointmentId, saveChange }: { appointmentId: string; saveChang
   const pets = visit.petIds.flatMap((id) => householdPets.find((p) => p.id === id) ?? [])
   const names = pets.map((p) => p.name).join(' and ') || 'This visit'
   const price = formatCents(visit.payment.subtotal)
-  const serviceNames = visit.services.flatMap((s) => services.find((x) => x.id === s.id)?.name ?? [])
+  const namesOf = (lines: Appointment['services']) =>
+    lines.flatMap((s) => services.find((x) => x.id === s.id)?.name ?? []).join(', ')
+  const eachPetsServices = pets.length > 1 && visit.services.some((s) => s.petId)
+  const serviceNames = eachPetsServices ? '' : namesOf(visit.services)
   const owner = household?.contacts[0]
   const isPaid = visit.payment.status === 'paid'
   const time = formatTime(visit.startAt, timezone)
@@ -263,8 +266,14 @@ function Visit({ appointmentId, saveChange }: { appointmentId: string; saveChang
             {day === 'Today' ? '' : `${day}, `}
             {time}
           </span>
-          {[...(serviceNames.length ? [serviceNames.join(', ')] : []), price].map((part) => ` · ${part}`)}
+          {[...(serviceNames ? [serviceNames] : []), price].map((part) => ` · ${part}`)}
         </p>
+        {eachPetsServices &&
+          pets.map((pet) => (
+            <p key={pet.id} className="mt-1">
+              <span className="font-semibold">{pet.name}:</span> {namesOf(visit.services.filter((s) => s.petId === pet.id))}
+            </p>
+          ))}
       </div>
 
       {error && <p className="text-sm font-medium text-danger-text">{error}</p>}

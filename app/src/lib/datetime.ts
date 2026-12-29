@@ -18,6 +18,13 @@ export function formatDateTime(ts: Timestamp, timezone: string): string {
   return toBusinessDateTime(ts, timezone).toFormat('MMM d, yyyy · h:mm a')
 }
 
+/** 150 -> "2 hr 30 min" */
+export function formatMinutes(minutes: number): string {
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return [hours && `${hours} hr`, (rest || !hours) && `${rest} min`].filter(Boolean).join(' ')
+}
+
 /** "Today" / "Tomorrow" in the business's own day, otherwise a short date. */
 export function formatRelativeDay(ts: Timestamp, timezone: string): string {
   const dt = toBusinessDateTime(ts, timezone)
