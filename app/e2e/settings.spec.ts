@@ -99,6 +99,7 @@ test('the client spreadsheet has everything, and another shop can import it', as
   expect(clients.text).toContain('Rabies good until 2030-05-04')
 
   await press(page, 'Sign out')
+  await expect(page.getByText('Create an account')).toBeVisible()
   await createShop(page)
   await page.getByRole('link', { name: 'Clients' }).click()
   await page.getByRole('button', { name: /import/i }).first().click()
