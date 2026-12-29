@@ -181,6 +181,9 @@ export interface Appointment {
   status: AppointmentStatus
   confirmRequested: boolean
   confirmedAt?: Timestamp
+  /** When the shop last texted or called about this visit from its own phone. */
+  remindedAt?: Timestamp
+  remindedBy?: 'text' | 'call'
   reminderSentAt?: Timestamp
   followUpSentAt?: Timestamp
   payment: AppointmentPayment

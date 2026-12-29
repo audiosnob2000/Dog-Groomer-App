@@ -14,6 +14,7 @@ import { isOff, withDemoVisits } from '../../lib/visits'
 import type { Appointment, Pet } from '../../types/models'
 import VisitPanel from '../calendar/VisitPanel'
 import VisitRow from '../calendar/VisitRow'
+import TomorrowBox from './TomorrowBox'
 
 const REBOOK_LOOKBACK_LIMIT = 200
 
@@ -45,6 +46,7 @@ export default function TodayPage() {
     (a) => a.startAt.toMillis() >= todayStart.toMillis() && a.startAt.toMillis() <= todayEnd.toMillis(),
   )
   const [openVisitId, setOpenVisitId] = useState<string | null>(null)
+  const [remindersOpen, setRemindersOpen] = useState(false)
 
   // Recent completed appointments, used to work out who's due to rebook.
   const recentCompletedQuery = useMemo(
@@ -187,7 +189,7 @@ export default function TodayPage() {
         <StatCard label="Dogs today" value={dogsToday} />
         <StatCard label="Booked today" value={formatCents(bookedTotal)} />
         <StatCard label="Awaiting payment" value={formatCents(unpaidTotal)} tone={unpaidTotal > 0 ? 'danger' : undefined} />
-        <StatCard label="Unread messages" value="—" sub="Messaging arrives in Phase 2" />
+        <StatCard label="Unread messages" value="—" sub="Texting isn’t set up yet" />
       </div>
 
       <div className="flex min-h-0 flex-grow gap-[22px] max-lg:flex-col max-lg:gap-4">
@@ -243,6 +245,13 @@ export default function TodayPage() {
           />
           {!openVisitId && (
             <>
+              <TomorrowBox
+                households={households}
+                petNames={petNames}
+                open={remindersOpen}
+                onToggle={() => setRemindersOpen(!remindersOpen)}
+                onOpenVisit={setOpenVisitId}
+              />
               <section className="flex flex-col gap-3.5 rounded-[18px] border border-border bg-white p-5">
                 <div className="flex items-center justify-between gap-3">
                   <h2 className="m-0 text-[15.5px] font-semibold tracking-tight">Needs attention</h2>
@@ -331,11 +340,10 @@ export default function TodayPage() {
                   Automatic reminders
                 </div>
                 <div className="font-serif text-2xl leading-[1.15]">
-                  Coming in Phase 2 — 24-hour text reminders, sent automatically.
+                  Coming later: text reminders that send themselves.
                 </div>
                 <div className="text-[12.5px] leading-relaxed text-dark-text/80">
-                  Once client texting is connected, reminders go out 24 hours before each appointment and
-                  clients can reply to confirm.
+                  For now, you can text a reminder yourself from any upcoming visit.
                 </div>
               </section>
             </>

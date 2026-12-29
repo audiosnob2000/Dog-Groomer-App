@@ -1,4 +1,4 @@
-import { type Query, Timestamp, getDocs, query, serverTimestamp, updateDoc, where } from 'firebase/firestore'
+import { type Query, Timestamp, getDocs, query, where } from 'firebase/firestore'
 import { DateTime } from 'luxon'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -9,17 +9,19 @@ import { useDemoMode } from '../../contexts/DemoModeContext'
 import { appointmentDoc, householdDoc, petsCol, servicesCol } from '../../firebase/firestore'
 import { useCollectionData } from '../../hooks/useCollectionData'
 import { useDocumentData } from '../../hooks/useDocumentData'
+import { type VisitChange, useSaveVisit } from '../../hooks/useSaveVisit'
 import { statusColorClasses, statusLabel } from '../../lib/appointmentStatus'
 import { formatRelativeDay, formatTime, toBusinessDateTime, vaccineStatus } from '../../lib/datetime'
 import { formatCents } from '../../lib/money'
 import { formatPhoneForDisplay } from '../../lib/phone'
+import { remindedNote } from '../../lib/reminders'
 import { availableSlotsForDay, holdsItsTime, nextOpenDays } from '../../lib/scheduling'
 import { appointmentsOnDay, isOff, notHereYet, withDemoVisits } from '../../lib/visits'
 import type { Appointment, Pet } from '../../types/models'
 import DayChoice from './DayChoice'
+import RemindButton from './RemindButton'
 
-type Change = Partial<Pick<Appointment, 'status' | 'startAt' | 'endAt' | 'payment'>>
-type SaveChange = (appointment: Appointment, change: Change, message: string) => Promise<void>
+type SaveChange = (appointment: Appointment, change: VisitChange, message: string) => Promise<void>
 
 const UNDO_MS = 8000
 /** Long enough that a double tap can't also press the next step's button. */
@@ -42,7 +44,8 @@ interface VisitPanelProps {
 export default function VisitPanel({ appointmentId, startWithPayment = false, frame }: VisitPanelProps) {
   const { business } = useBusiness()
   const bizId = business!.id
-  const { isDemoReadOnly, demoVisits, changeDemoVisit } = useDemoMode()
+  const { demoVisits } = useDemoMode()
+  const save = useSaveVisit()
   const [undo, setUndo] = useState<{ message: string; before: Appointment; after: Appointment } | null>(null)
   const [undoError, setUndoError] = useState<string | null>(null)
 
@@ -51,14 +54,6 @@ export default function VisitPanel({ appointmentId, startWithPayment = false, fr
     const timer = setTimeout(() => setUndo(null), UNDO_MS)
     return () => clearTimeout(timer)
   }, [undo])
-
-  async function save(appointment: Appointment, change: Change) {
-    if (isDemoReadOnly) {
-      changeDemoVisit({ ...appointment, ...change })
-      return
-    }
-    await updateDoc(appointmentDoc(bizId, appointment.id), { ...change, updatedAt: serverTimestamp() })
-  }
 
   const saveChange: SaveChange = async (appointment, change, message) => {
     await save(appointment, change)
@@ -75,8 +70,8 @@ export default function VisitPanel({ appointmentId, startWithPayment = false, fr
       if (wantsTimeBack && (await isTimeTaken(bizId, before, business!.timezone, demoVisits))) {
         throw new Error('That time was just taken, so it couldn’t be undone.')
       }
-      const { status, startAt, endAt, payment } = before
-      await save(after, { status, startAt, endAt, payment })
+      const { status, startAt, endAt, payment, confirmedAt, remindedAt, remindedBy } = before
+      await save(after, { status, startAt, endAt, payment, confirmedAt, remindedAt, remindedBy })
     } catch (err) {
       setUndoError(err instanceof Error ? err.message : 'Could not undo that.')
     }
@@ -166,6 +161,7 @@ function Visit({
   )
   const { data: services } = useCollectionData(useMemo(() => servicesCol(bizId), [bizId]))
 
+  const saveVisit = useSaveVisit()
   const [asking, setAsking] = useState<'pay' | 'cancel' | 'move' | null>(startWithPayment ? 'pay' : null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -185,6 +181,8 @@ function Visit({
   const isPaid = visit.payment.status === 'paid'
   const time = formatTime(visit.startAt, timezone)
   const day = formatRelativeDay(visit.startAt, timezone)
+  const dayIsOver = toBusinessDateTime(visit.startAt, timezone).endOf('day') < DateTime.now()
+  const reminded = remindedNote(visit, timezone)
 
   async function run(action: () => Promise<void>) {
     setSaving(true)
@@ -198,7 +196,7 @@ function Visit({
     }
   }
 
-  function change(patch: Change, message: string) {
+  function change(patch: VisitChange, message: string) {
     setAsking(null)
     void run(() => saveChange(visit!, patch, message))
   }
@@ -274,8 +272,36 @@ function Visit({
             Cancel visit
           </Button>
         </div>
+        {visit.status === 'booked' && !dayIsOver && household && (
+          <div className="mt-2.5">
+            <div className="grid grid-cols-2 items-center gap-2.5">
+              <RemindButton
+                long
+                visit={visit}
+                contacts={household.contacts}
+                petNames={names}
+                className="min-h-11 rounded-xl border border-border px-3 text-sm hover:bg-page"
+                onReminded={(remindedBy) => void run(() => saveVisit(visit, { remindedAt: Timestamp.now(), remindedBy }))}
+              />
+              <Button
+                variant="secondary"
+                disabled={saving}
+                onClick={() => change({ status: 'confirmed', confirmedAt: Timestamp.now() }, `${names}: confirmed`)}
+              >
+                They said yes
+              </Button>
+            </div>
+            {reminded && <p className="mt-1.5 text-center text-sm text-ink-muted">{reminded}</p>}
+          </div>
+        )}
       </>
     )
+    if (visit.status === 'confirmed') {
+      goBack = {
+        label: 'Not confirmed? Go back',
+        run: () => change({ status: 'booked', confirmedAt: undefined }, `${names}: not confirmed yet`),
+      }
+    }
   }
 
   const pay = (method: 'cash' | 'card' | 'other') =>
@@ -354,6 +380,9 @@ function Visit({
                     {
                       startAt,
                       endAt: Timestamp.fromDate(start.plus({ minutes }).toJSDate()),
+                      // Any reminder was about the old time.
+                      remindedAt: undefined,
+                      remindedBy: undefined,
                       ...(isOff(visit) ? { status: notHereYet(visit) } : {}),
                     },
                     `${names}: moved to ${formatRelativeDay(startAt, timezone)}, ${formatTime(startAt, timezone)}`,

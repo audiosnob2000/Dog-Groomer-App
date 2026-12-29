@@ -303,7 +303,7 @@ function BookingForm({ bizId, open, onClose, onNewClient, initialDate, initialHo
             onChange={(e) => setConfirmRequested(e.target.checked)}
             className="h-4 w-4 rounded border-border text-accent"
           />
-          Send a confirmation reminder 24 hours before (Phase 2 — recorded now, sent once texting is set up)
+          Put them on the list to remind the day before
         </label>
 
         {demoSaved && <DemoSavedNotice />}

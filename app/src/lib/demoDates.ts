@@ -1,4 +1,4 @@
-import { type DocumentReference, Timestamp, doc, getDocs, runTransaction, serverTimestamp } from 'firebase/firestore'
+import { type DocumentReference, Timestamp, deleteField, doc, getDocs, runTransaction, serverTimestamp } from 'firebase/firestore'
 import { DateTime } from 'luxon'
 import { db } from '../firebase/config'
 import { appointmentsCol, businessDoc, petsCol, servicesCol } from '../firebase/firestore'
@@ -121,7 +121,7 @@ function extraAppointments(
         endAt: Timestamp.fromDate(fit.end.toJSDate()),
         services: [{ id: fit.service.id, price: fit.service.price }],
         status: past ? 'completed' : confirmed ? 'confirmed' : 'booked',
-        confirmRequested: confirmed,
+        confirmRequested: true,
         ...(confirmed ? { confirmedAt: Timestamp.fromDate(fit.start.minus({ days: 1 }).toJSDate()) } : {}),
         payment: {
           status: past ? 'paid' : 'unpaid',
@@ -162,9 +162,14 @@ export async function refreshDemoDates(bizId: string): Promise<void> {
     const anchor = savedToday(business, saved, today)
 
     let someoneIsHere = false
-    const appointments = saved.map((a, i) => {
-      const start = toBusinessDateTime(a.startAt, timezone)
+    const appointments = saved.map((original, i) => {
+      const start = toBusinessDateTime(original.startAt, timezone)
       const day = addOpenDays(today, openDaysBetween(anchor, start.startOf('day'), hours), hours)
+      // Someone reminded while showing the demo needs reminding again.
+      const a =
+        original.remindedAt && day >= today
+          ? { ...original, status: original.status === 'confirmed' ? ('booked' as const) : original.status, confirmedAt: undefined }
+          : original
       const days = Math.round(day.diff(start.startOf('day'), 'days').days)
       // Whatever was done while showing the demo, today and later start over.
       // One dog stays checked in, so there's one to show.
@@ -219,7 +224,10 @@ export async function refreshDemoDates(bizId: string): Promise<void> {
         endAt: a.endAt,
         status: a.status,
         payment: a.payment,
-        ...(a.confirmedAt ? { confirmedAt: a.confirmedAt } : {}),
+        confirmRequested: true,
+        confirmedAt: a.confirmedAt ?? deleteField(),
+        remindedAt: deleteField(),
+        remindedBy: deleteField(),
       })
     }
     for (const p of pets) {
