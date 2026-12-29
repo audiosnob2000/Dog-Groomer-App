@@ -3,6 +3,7 @@ import { DateTime } from 'luxon'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Button from '../../components/ui/Button'
+import { Chip, Chips } from '../../components/ui/Chips'
 import { useBusiness } from '../../contexts/BusinessContext'
 import { useDemoMode } from '../../contexts/DemoModeContext'
 import { appointmentDoc, householdDoc, petsCol, servicesCol } from '../../firebase/firestore'
@@ -12,9 +13,10 @@ import { statusColorClasses, statusLabel } from '../../lib/appointmentStatus'
 import { formatRelativeDay, formatTime, toBusinessDateTime, vaccineStatus } from '../../lib/datetime'
 import { formatCents } from '../../lib/money'
 import { formatPhoneForDisplay } from '../../lib/phone'
-import { availableSlotsForDay, holdsItsTime, openIntervalForDay } from '../../lib/scheduling'
+import { availableSlotsForDay, holdsItsTime, nextOpenDays } from '../../lib/scheduling'
 import { appointmentsOnDay, isOff, notHereYet, withDemoVisits } from '../../lib/visits'
 import type { Appointment, Pet } from '../../types/models'
+import DayChoice from './DayChoice'
 
 type Change = Partial<Pick<Appointment, 'status' | 'startAt' | 'endAt' | 'payment'>>
 type SaveChange = (appointment: Appointment, change: Change, message: string) => Promise<void>
@@ -84,7 +86,7 @@ export default function VisitPanel({ appointmentId, frame }: VisitPanelProps) {
       {(undo || undoError) && (
         <div
           role="status"
-          className="fixed inset-x-4 bottom-5 z-[60] mx-auto flex max-w-[460px] items-center gap-3 rounded-2xl bg-ink py-2 pl-5 pr-2 text-[15px] text-dark-text shadow-xl"
+          className="fixed inset-x-4 bottom-[calc(20px+env(safe-area-inset-bottom))] z-[60] mx-auto flex max-w-[460px] items-center gap-3 rounded-2xl bg-ink py-2 pl-5 pr-2 text-[15px] text-dark-text shadow-xl"
         >
           <span className="flex-grow">{undo ? undo.message : undoError}</span>
           <button
@@ -360,13 +362,13 @@ function Visit({ appointmentId, saveChange }: { appointmentId: string; saveChang
             {owner?.phoneE164 && (
               <>
                 {' · '}
-                <a href={`tel:${owner.phoneE164}`} className="whitespace-nowrap text-ink">
+                <a href={`tel:${owner.phoneE164}`} className="inline-flex min-h-11 items-center whitespace-nowrap font-medium text-accent">
                   {formatPhoneForDisplay(owner.phoneE164)}
                 </a>
               </>
             )}
           </p>
-          <Link to={`/households/${household.id}`} className="mt-1 inline-flex h-9 items-center font-medium text-accent">
+          <Link to={`/households/${household.id}`} className="mt-1 inline-flex h-11 items-center font-medium text-accent">
             Open client page
           </Link>
         </Section>
@@ -393,14 +395,9 @@ function MoveTo({
   const bizId = business!.id
   const timezone = business!.timezone
 
-  const nextOpenDays = useMemo(() => {
-    const today = DateTime.now().setZone(timezone).startOf('day')
-    return Array.from({ length: 14 }, (_, i) => today.plus({ days: i }))
-      .filter((d) => openIntervalForDay(business!, d))
-      .slice(0, 5)
-  }, [business, timezone])
-
-  const [date, setDate] = useState(() => (nextOpenDays[0] ?? DateTime.now().setZone(timezone)).toISODate()!)
+  const [date, setDate] = useState(
+    () => (nextOpenDays(business!, 1)[0] ?? DateTime.now().setZone(timezone)).toISODate()!,
+  )
   const day = useMemo(() => DateTime.fromISO(date, { zone: timezone }), [date, timezone])
   const { data, loading, error } = useCollectionData(
     useMemo(() => (day.isValid ? appointmentsOnDay(bizId, day) : null), [bizId, day]),
@@ -418,22 +415,7 @@ function MoveTo({
 
   return (
     <>
-      <Chips>
-        {nextOpenDays.map((d) => (
-          <Chip key={d.toISODate()} pressed={d.toISODate() === date} onClick={() => setDate(d.toISODate()!)}>
-            {d.hasSame(DateTime.now().setZone(timezone), 'day') ? 'Today' : d.toFormat('ccc d')}
-          </Chip>
-        ))}
-      </Chips>
-      <label className="mt-3 flex items-center gap-2.5 text-sm text-ink-dim">
-        Or pick a date
-        <input
-          type="date"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-          className="h-11 rounded-xl border border-border bg-white px-3 text-sm text-ink focus:border-accent"
-        />
-      </label>
+      <DayChoice date={date} onChange={setDate} />
       <h3 className="mb-2 mt-4 text-[15px] font-semibold">Open times</h3>
       {error ? (
         <p className="text-sm text-danger-text">{error}</p>
@@ -442,7 +424,7 @@ function MoveTo({
       ) : slots.length === 0 ? (
         <p className="text-sm text-ink-muted">No open times that day. Try another.</p>
       ) : (
-        <div className="max-h-56 overflow-y-auto">
+        <div className="sm:max-h-56 sm:overflow-y-auto">
           <Chips>
             {slots.map((slot) => (
               <Chip key={slot.toMillis()} disabled={disabled} onClick={() => onPick(slot)}>
@@ -539,34 +521,6 @@ function BigButton({ children, ...rest }: { children: ReactNode; disabled: boole
       type="button"
       {...rest}
       className="h-14 w-full rounded-2xl bg-accent text-lg font-semibold text-white hover:bg-accent-dark disabled:opacity-60"
-    >
-      {children}
-    </button>
-  )
-}
-
-function Chips({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap gap-2">{children}</div>
-}
-
-function Chip({
-  children,
-  pressed,
-  ...rest
-}: {
-  children: ReactNode
-  pressed?: boolean
-  disabled?: boolean
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      {...rest}
-      className={`h-11 rounded-full border px-4 font-medium disabled:opacity-60 ${
-        pressed ? 'border-accent bg-accent text-white' : 'border-border bg-white hover:bg-page'
-      }`}
     >
       {children}
     </button>

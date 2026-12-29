@@ -113,7 +113,7 @@ export default function ClientPicker({ households, pets, loading, petIds, onChan
         }}
         className="h-12 w-full rounded-xl border border-border bg-white px-3.5 text-base focus:border-accent"
       />
-      <div className="mt-2 max-h-72 divide-y divide-border-soft overflow-y-auto rounded-2xl border border-border">
+      <div className="mt-2 divide-y divide-border-soft overflow-hidden sm:max-h-72 sm:overflow-y-auto rounded-2xl border border-border">
         {found.slice(0, MAX_SHOWN).map(({ pet, household }) => (
           <button
             key={pet.id}

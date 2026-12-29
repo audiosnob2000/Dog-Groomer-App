@@ -27,7 +27,7 @@ test.beforeEach(async ({ page }) => {
 
 test('a dog goes from checked in to paid, and every step can be taken back later', async ({ page }) => {
   await expect(page.getByText('Muzzle for nails')).toBeVisible()
-  await expect(status(page)).toHaveText('Awaiting reply')
+  await expect(status(page)).toHaveText('Booked')
   await press(page, 'Check in')
   await expect(status(page)).toHaveText('Here now')
   await press(page, 'Mark done')
@@ -53,7 +53,7 @@ test('a dog goes from checked in to paid, and every step can be taken back later
   await press(page, 'Not done yet? Go back')
   await expect(status(page)).toHaveText('Here now')
   await press(page, 'Not here yet? Undo check in')
-  await expect(status(page)).toHaveText('Awaiting reply')
+  await expect(status(page)).toHaveText('Booked')
 })
 
 test('a canceled visit comes back, but never on top of another dog', async ({ page }) => {
@@ -62,7 +62,7 @@ test('a canceled visit comes back, but never on top of another dog', async ({ pa
   await expect(status(page)).toHaveText('Canceled')
   await expect(page.getByText('0 appointments · 0 dogs')).toBeVisible()
   await press(page, 'Bring this visit back')
-  await expect(status(page)).toHaveText('Awaiting reply')
+  await expect(status(page)).toHaveText('Booked')
 
   await press(page, 'Cancel visit')
   await press(page, 'They didn’t show up')
@@ -75,7 +75,7 @@ test('a canceled visit comes back, but never on top of another dog', async ({ pa
   await expect(page.getByText('Another dog has that time now. Pick a new one.')).toBeVisible()
   await expect(page.getByRole('button', { name: '10:00 AM', exact: true })).toHaveCount(0)
   await press(page, '1:00 PM')
-  await expect(status(page)).toHaveText('Awaiting reply')
+  await expect(status(page)).toHaveText('Booked')
   await expect(page.getByText('2 appointments · 1 dog')).toBeVisible()
 })
 
@@ -102,5 +102,5 @@ test('a demo visitor can try it without changing anything for others', async ({ 
   await expect(page.getByRole('button', { name: /10:00 AM.*Biscuit.*Here now/ })).toBeVisible()
   await page.waitForTimeout(1000)
   await page.reload()
-  await expect(page.getByRole('button', { name: /10:00 AM.*Biscuit.*Awaiting reply/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /10:00 AM.*Biscuit.*Booked/ })).toBeVisible()
 })

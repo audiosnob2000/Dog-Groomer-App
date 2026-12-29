@@ -3,7 +3,7 @@ import { type FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Button from '../../components/ui/Button'
 import DemoSavedNotice from '../../components/ui/DemoSavedNotice'
-import Modal from '../../components/ui/Modal'
+import Modal, { ModalFooter } from '../../components/ui/Modal'
 import TextField from '../../components/ui/TextField'
 import { useBusiness } from '../../contexts/BusinessContext'
 import { useDemoMode } from '../../contexts/DemoModeContext'
@@ -178,17 +178,17 @@ function NewClientForm({ bizId, open, onClose }: NewClientModalProps) {
           </p>
         )}
 
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>
+        <ModalFooter>
+          <Button type="button" variant="ghost" className="max-sm:hidden" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="button" variant="secondary" disabled={saving} onClick={() => void save(true)}>
+          <Button type="button" variant="secondary" className="max-sm:flex-grow" disabled={saving} onClick={() => void save(true)}>
             Save and book a visit
           </Button>
-          <Button type="submit" loading={saving}>
+          <Button type="submit" className="max-sm:flex-grow" loading={saving}>
             Save client
           </Button>
-        </div>
+        </ModalFooter>
       </form>
     </Modal>
   )

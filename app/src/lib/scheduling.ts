@@ -66,3 +66,11 @@ export function availableSlotsForDay(
 
   return slots
 }
+
+/** The next `count` days the shop is open, from today, looking up to two weeks ahead. */
+export function nextOpenDays(business: Business, count: number): DateTime[] {
+  const today = DateTime.now().setZone(business.timezone).startOf('day')
+  return Array.from({ length: 14 }, (_, i) => today.plus({ days: i }))
+    .filter((d) => openIntervalForDay(business, d))
+    .slice(0, count)
+}

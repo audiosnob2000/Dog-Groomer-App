@@ -2,7 +2,7 @@ import { addDoc, deleteField, doc, serverTimestamp, updateDoc } from 'firebase/f
 import { type FormEvent, useState } from 'react'
 import Button from '../../components/ui/Button'
 import DemoSavedNotice from '../../components/ui/DemoSavedNotice'
-import Modal from '../../components/ui/Modal'
+import Modal, { ModalFooter } from '../../components/ui/Modal'
 import { useBusiness } from '../../contexts/BusinessContext'
 import { useDemoMode } from '../../contexts/DemoModeContext'
 import { petsCol } from '../../firebase/firestore'
@@ -113,19 +113,19 @@ function PetForm({
           </p>
         )}
 
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>
+        <ModalFooter>
+          <Button type="button" variant="ghost" className="max-sm:hidden" onClick={onClose}>
             Cancel
           </Button>
           {!isEditing && (
-            <Button type="button" variant="secondary" disabled={saving} onClick={() => void save(true)}>
+            <Button type="button" variant="secondary" className="max-sm:flex-grow" disabled={saving} onClick={() => void save(true)}>
               Save and add another
             </Button>
           )}
-          <Button type="submit" loading={saving}>
+          <Button type="submit" className="max-sm:flex-grow" loading={saving}>
             {isEditing ? 'Save changes' : 'Save pet'}
           </Button>
-        </div>
+        </ModalFooter>
       </form>
     </Modal>
   )

@@ -7,13 +7,13 @@ import { useBusiness } from '../../contexts/BusinessContext'
 import { useDemoMode } from '../../contexts/DemoModeContext'
 import { appointmentsCol, householdsCol, petsCol } from '../../firebase/firestore'
 import { useCollectionData } from '../../hooks/useCollectionData'
-import { statusColorClasses, statusLabel } from '../../lib/appointmentStatus'
 import { avatarColorFor } from '../../lib/avatarColors'
 import { formatTime, vaccineStatus } from '../../lib/datetime'
 import { formatCents } from '../../lib/money'
 import { isOff, withDemoVisits } from '../../lib/visits'
 import type { Appointment, Pet } from '../../types/models'
 import VisitPanel from '../calendar/VisitPanel'
+import VisitRow from '../calendar/VisitRow'
 
 const REBOOK_LOOKBACK_LIMIT = 200
 
@@ -92,6 +92,9 @@ export default function TodayPage() {
   const unpaidTotal = activeToday
     .filter((a) => a.payment.status !== 'paid')
     .reduce((sum, a) => sum + a.payment.subtotal, 0)
+  const notPaidYet = activeToday
+    .filter((a) => a.status === 'completed' && a.payment.status !== 'paid')
+    .reduce((sum, a) => sum + a.payment.subtotal, 0)
   const unconfirmedToday = todayAppointments.filter(
     (a) => a.confirmRequested && a.status === 'booked',
   )
@@ -143,17 +146,24 @@ export default function TodayPage() {
   const ownerFirstName = business?.name?.split(' ')[0]
 
   return (
-    <div className="flex flex-col gap-[26px]">
+    <div className="flex flex-col gap-[26px] max-lg:gap-4">
       <header className="flex items-end justify-between gap-6">
         <div className="flex flex-col gap-1.5">
-          <span className="text-[12.5px] font-medium uppercase tracking-[0.08em] text-ink-muted">
+          <span className="text-[12.5px] font-medium uppercase tracking-[0.08em] text-ink-muted max-lg:text-[15px] max-lg:font-normal max-lg:normal-case max-lg:tracking-normal">
             {now.toFormat('cccc, LLLL d')}
           </span>
-          <h1 className="font-serif text-5xl font-normal leading-[1.02] tracking-tight">
-            {greeting}{ownerFirstName ? `, ${ownerFirstName}.` : '.'}
+          <h1 className="font-serif text-5xl font-normal leading-[1.02] tracking-tight max-lg:text-[38px]">
+            <span className="max-lg:hidden">
+              {greeting}{ownerFirstName ? `, ${ownerFirstName}.` : '.'}
+            </span>
+            <span className="lg:hidden">Today</span>
           </h1>
+          <p className="text-base text-ink-muted lg:hidden">
+            {dogsToday} {dogsToday === 1 ? 'dog' : 'dogs'} · {formatCents(bookedTotal)} booked
+            {notPaidYet > 0 && <span className="font-semibold text-danger-text"> · {formatCents(notPaidYet)} not paid</span>}
+          </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-lg:hidden">
           <Link
             to="/calendar"
             className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-accent bg-accent px-4 text-sm font-medium text-white no-underline hover:bg-accent-dark"
@@ -167,23 +177,23 @@ export default function TodayPage() {
         </div>
       </header>
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className="grid grid-cols-4 gap-4 max-lg:hidden">
         <StatCard label="Dogs today" value={dogsToday} />
         <StatCard label="Booked today" value={formatCents(bookedTotal)} />
         <StatCard label="Awaiting payment" value={formatCents(unpaidTotal)} tone={unpaidTotal > 0 ? 'danger' : undefined} />
         <StatCard label="Unread messages" value="—" sub="Messaging arrives in Phase 2" />
       </div>
 
-      <div className="flex min-h-0 flex-grow gap-[22px]">
-        <section className="min-w-0 flex-grow rounded-[18px] border border-border bg-white p-4 pb-3">
-          <div className="mb-1.5 flex items-center justify-between px-2 pb-1.5">
+      <div className="flex min-h-0 flex-grow gap-[22px] max-lg:flex-col max-lg:gap-4">
+        <section className="min-w-0 flex-grow rounded-[18px] border border-border bg-white p-4 pb-3 max-lg:overflow-hidden max-lg:p-0">
+          <div className="mb-1.5 flex items-center justify-between px-2 pb-1.5 max-lg:hidden">
             <h2 className="m-0 text-[15.5px] font-semibold">Today's schedule</h2>
             <span className="text-[13px] text-ink-muted">
               {activeToday.length} {activeToday.length === 1 ? 'appointment' : 'appointments'} · {dogsToday} {dogsToday === 1 ? 'dog' : 'dogs'}
             </span>
           </div>
 
-          {apptsLoading && <p className="px-2 py-4 text-sm text-ink-muted">Loading…</p>}
+          {apptsLoading && <p className="px-2 py-4 text-sm text-ink-muted max-lg:px-4">Loading…</p>}
           {!apptsLoading && todayAppointments.length === 0 && (
             <div className="p-6 text-center text-sm text-ink-muted">
               Nothing booked for today.{' '}
@@ -194,48 +204,24 @@ export default function TodayPage() {
             </div>
           )}
 
-          {todayAppointments.map((appt) => {
-            const avatar = avatarColorFor(petNames(appt) || appt.id)
-            return (
-              <button
-                key={appt.id}
-                type="button"
-                aria-pressed={openVisitId === appt.id}
-                onClick={() => setOpenVisitId(appt.id)}
-                className={`grid w-full grid-cols-[76px_40px_minmax(110px,1fr)_auto_64px] items-center gap-x-3 border-b border-border-soft px-3.5 py-2.5 text-left last:border-b-0 hover:bg-page ${openVisitId === appt.id ? 'bg-page' : ''}`}
-              >
-                <span className="text-[15px] font-semibold tabular-nums text-ink-dim">
-                  {formatTime(appt.startAt, timezone)}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-serif text-xl leading-none"
-                  style={{ background: avatar.bg, color: avatar.text }}
-                >
-                  {(petNames(appt) || '?').charAt(0).toUpperCase()}
-                </span>
-                <span className="min-w-0 truncate">
-                  <span className="text-[14.5px] font-semibold text-ink">{petNames(appt)}</span>
-                  <span className="text-[12.5px] text-ink-muted"> · {householdName(appt.householdId)}</span>
-                </span>
-                <span
-                  className={`inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium ${statusColorClasses(appt)}`}
-                >
-                  {statusLabel(appt)}
-                </span>
-                <span className="text-right text-sm font-medium tabular-nums text-ink-dim">
-                  {formatCents(appt.payment.subtotal)}
-                </span>
-              </button>
-            )
-          })}
+          {todayAppointments.map((appt) => (
+            <VisitRow
+              key={appt.id}
+              appointment={appt}
+              timezone={timezone}
+              petNames={petNames(appt)}
+              householdName={householdName(appt.householdId)}
+              pressed={openVisitId === appt.id}
+              onOpen={() => setOpenVisitId(appt.id)}
+            />
+          ))}
         </section>
 
-        <aside className="flex w-[372px] shrink-0 flex-col gap-3.5">
+        <aside className="flex w-[372px] shrink-0 flex-col gap-3.5 max-lg:w-full">
           <VisitPanel
             appointmentId={openVisitId}
             frame={(visit) => (
-              <div className="fixed inset-0 z-40 overflow-y-auto bg-page p-4 lg:static lg:z-auto lg:overflow-visible lg:bg-transparent lg:p-0">
+              <div className="fixed inset-0 z-40 overflow-y-auto bg-page p-4 pb-24 lg:static lg:z-auto lg:overflow-visible lg:bg-transparent lg:p-0">
                 <section aria-label="Appointment" className="rounded-[18px] border border-border bg-white p-5">
                   <button
                     type="button"
@@ -331,7 +317,7 @@ export default function TodayPage() {
                 </div>
               </section>
 
-              <section className="flex flex-col gap-2.5 rounded-[18px] bg-ink p-5 text-dark-text">
+              <section className="flex flex-col gap-2.5 rounded-[18px] bg-ink p-5 text-dark-text max-lg:hidden">
                 <div className="flex items-center gap-2 text-[12.5px] font-medium text-dark-accent-text">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M13 2 4 14h7l-1 8 9-12h-7z" />

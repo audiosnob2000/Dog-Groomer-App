@@ -1,7 +1,7 @@
 import type { Appointment } from '../types/models'
 
 const STATUS_LABELS: Record<Appointment['status'], string> = {
-  booked: 'Awaiting reply',
+  booked: 'Booked',
   confirmed: 'Confirmed',
   checked_in: 'Here now',
   in_progress: 'Here now',

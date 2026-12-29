@@ -2,7 +2,7 @@ import { Timestamp, deleteField, doc, serverTimestamp, updateDoc } from 'firebas
 import { type FormEvent, useState } from 'react'
 import Button from '../../components/ui/Button'
 import DemoSavedNotice from '../../components/ui/DemoSavedNotice'
-import Modal from '../../components/ui/Modal'
+import Modal, { ModalFooter } from '../../components/ui/Modal'
 import TextField from '../../components/ui/TextField'
 import { useDemoMode } from '../../contexts/DemoModeContext'
 import { householdsCol } from '../../firebase/firestore'
@@ -210,14 +210,14 @@ function HouseholdForm({
         {demoSaved && <DemoSavedNotice />}
         {error && <p className="text-sm text-danger-text">{error}</p>}
 
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={resetAndClose}>
+        <ModalFooter>
+          <Button type="button" variant="ghost" className="max-sm:hidden" onClick={resetAndClose}>
             Cancel
           </Button>
-          <Button type="submit" loading={saving}>
+          <Button type="submit" className="max-sm:flex-grow" loading={saving}>
             Save changes
           </Button>
-        </div>
+        </ModalFooter>
       </form>
     </Modal>
   )

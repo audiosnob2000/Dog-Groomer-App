@@ -1,4 +1,5 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { useBusiness } from '../../contexts/BusinessContext'
 import { useDemoMode } from '../../contexts/DemoModeContext'
@@ -22,6 +23,10 @@ const NAV_ITEMS = [
   { to: '/calendar', label: 'Calendar', end: false, icon: 'calendar-rect' },
   { to: '/households', label: 'Clients', end: false, icon: 'households-full' },
 ]
+
+/** A button in the phone's bottom menu. */
+const TAB =
+  'flex h-[54px] flex-col items-center justify-center gap-1 rounded-xl text-[13px] font-medium no-underline [&_svg]:h-[22px] [&_svg]:w-[22px]'
 
 function NavIcon({ name }: { name: string }) {
   if (name === 'calendar-rect') {
@@ -54,6 +59,12 @@ export default function AppLayout() {
   const { isDemoReadOnly, exitReadOnlyDemo } = useDemoMode()
   useFreshDemoDates()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const mainRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    // No return value: newer browsers return a promise here, which React would try to run as clean-up.
+    mainRef.current?.scrollTo(0, 0)
+  }, [pathname])
 
   const ownerInitial = (user?.email ?? '?').charAt(0).toUpperCase()
 
@@ -71,8 +82,8 @@ export default function AppLayout() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-page text-ink font-sans text-sm">
-      <nav aria-label="Main" className="flex w-[248px] shrink-0 flex-col gap-[30px] border-r border-border bg-sidebar px-[18px] pb-[22px] pt-[30px]">
+    <div className="flex h-dvh overflow-hidden max-lg:flex-col bg-page text-ink font-sans text-sm">
+      <nav aria-label="Main" className="flex w-[248px] shrink-0 flex-col gap-[30px] border-r border-border bg-sidebar px-[18px] pb-[22px] pt-[30px] max-lg:hidden">
         <div className="flex flex-col gap-1 px-3">
           <div className="font-serif text-[32px] leading-none tracking-tight">Slotted</div>
           <div className="text-[12.5px] text-ink-muted">{business?.name ?? '…'}</div>
@@ -135,7 +146,7 @@ export default function AppLayout() {
         </div>
       </nav>
 
-      <main className="min-w-0 grow overflow-y-auto px-10 py-8">
+      <main ref={mainRef} className="min-w-0 grow overflow-y-auto px-10 py-8 max-lg:min-h-0 max-lg:px-4 max-lg:pb-7 max-lg:pt-[max(16px,env(safe-area-inset-top))]">
         {isDemoReadOnly && (
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-accent/30 bg-accent-pale px-4 py-3 text-sm text-accent-soft-text">
             <span>
@@ -152,7 +163,42 @@ export default function AppLayout() {
           </div>
         )}
         <Outlet />
+        {pathname === '/' && (
+          <div className="mt-6 flex items-center justify-between gap-3 text-ink-muted lg:hidden">
+            <span className="min-w-0 truncate">
+              {business?.name} · {user?.email}
+            </span>
+            <button type="button" onClick={() => void handleSignOut()} className="h-11 shrink-0 px-1 font-medium text-accent">
+              Sign out
+            </button>
+          </div>
+        )}
       </main>
+
+      <nav
+        aria-label="Main"
+        className="grid shrink-0 grid-cols-4 border-t border-border bg-white px-1.5 pb-[max(8px,env(safe-area-inset-bottom))] pt-1.5 lg:hidden"
+      >
+        {NAV_ITEMS.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.end}
+            className={({ isActive }) => `${TAB} ${isActive ? 'bg-accent-soft font-semibold text-accent' : 'text-ink-muted'}`}
+          >
+            <NavIcon name={item.icon} />
+            {item.label}
+          </NavLink>
+        ))}
+        <button
+          type="button"
+          onClick={() => navigate('/calendar', { state: { book: { householdId: '', petIds: [] } } })}
+          className={`${TAB} text-ink-muted`}
+        >
+          <NavIcon name="M12 5v14M5 12h14" />
+          Book
+        </button>
+      </nav>
     </div>
   )
 }

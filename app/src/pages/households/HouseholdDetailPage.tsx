@@ -1,6 +1,6 @@
 import { orderBy, query, where } from 'firebase/firestore'
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import Button from '../../components/ui/Button'
 import HelpHint from '../../components/ui/HelpHint'
 import { useBusiness } from '../../contexts/BusinessContext'
@@ -21,6 +21,7 @@ import PetPhotoHero from './PetPhotoHero'
 export default function HouseholdDetailPage() {
   const { householdId } = useParams<{ householdId: string }>()
   const { business } = useBusiness()
+  const navigate = useNavigate()
   const bizId = business!.id
   const timezone = business!.timezone
 
@@ -77,32 +78,42 @@ export default function HouseholdDetailPage() {
   }
 
   return (
-    <div className="flex flex-col gap-[22px]">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[13px] text-ink-muted">
+    <div className="flex flex-col gap-[22px] max-lg:gap-4">
+      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[13px] text-ink-muted max-lg:hidden">
         <Link to="/households" className="text-ink-muted no-underline">
           Clients
         </Link>
         <span>›</span>
         <span className="text-ink">{household.displayName}</span>
       </nav>
+      <Link to="/households" className="-my-2 inline-flex h-11 items-center self-start text-[15px] font-semibold text-accent no-underline lg:hidden">
+        ← Clients
+      </Link>
 
-      <header className="flex flex-wrap items-end justify-between gap-6">
+      <header className="flex flex-wrap items-end justify-between gap-6 max-lg:gap-4">
         <div className="flex flex-col gap-2">
-          <h1 className="font-serif text-[46px] font-normal leading-[1.02] tracking-tight">
+          <h1 className="font-serif text-[46px] font-normal leading-[1.02] tracking-tight max-lg:text-[38px]">
             {household.displayName}
           </h1>
-          <div className="flex flex-wrap items-center gap-3.5 text-[13.5px] text-ink-dim">
+          <div className="flex flex-wrap items-center gap-3.5 text-[13.5px] text-ink-dim max-lg:flex-col max-lg:items-start max-lg:gap-2.5">
             {household.contacts.map((c, i) => (
-              <span key={i} className="flex items-center gap-3.5">
-                {i > 0 && <span className="text-border">|</span>}
-                <span className="tabular-nums">{formatPhoneForDisplay(c.phoneE164)}</span>
+              <span key={i} className="flex items-center gap-3.5 max-lg:flex-wrap max-lg:gap-x-3 max-lg:gap-y-1">
+                {i > 0 && <span className="text-border max-lg:hidden">|</span>}
+                <span className="tabular-nums max-lg:hidden">{formatPhoneForDisplay(c.phoneE164)}</span>
+                <a
+                  href={`tel:${c.phoneE164}`}
+                  className="inline-flex h-11 items-center rounded-xl border border-border bg-white px-4 text-[15px] font-semibold text-accent no-underline lg:hidden"
+                >
+                  Call {household.contacts.length > 1 ? `${c.name.split(' ')[0]} ` : ''}
+                  {formatPhoneForDisplay(c.phoneE164)}
+                </a>
                 {c.email && (
                   <>
-                    <span className="text-border">|</span>
+                    <span className="text-border max-lg:hidden">|</span>
                     <span>{c.email}</span>
                   </>
                 )}
-                <span className="text-border">|</span>
+                <span className="text-border max-lg:hidden">|</span>
                 {c.smsConsentAt ? (
                   <span className="inline-flex items-center gap-1.5 text-accent-soft-text">
                     ✓ Agreed to texts on {formatDate(c.smsConsentAt, timezone)}
@@ -120,6 +131,16 @@ export default function HouseholdDetailPage() {
           )}
         </div>
         <div className="flex items-center gap-2">
+          {activePet && (
+            <Button
+              className="lg:hidden"
+              onClick={() =>
+                navigate('/calendar', { state: { book: { householdId: household.id, petIds: [activePet.id] } } })
+              }
+            >
+              Book {activePet.name}
+            </Button>
+          )}
           <Button variant="secondary" onClick={() => setEditHouseholdOpen(true)}>
             Edit client
           </Button>
@@ -184,7 +205,7 @@ export default function HouseholdDetailPage() {
       )}
 
       {activePet && (
-        <div className="flex gap-[22px]">
+        <div className="flex gap-[22px] max-lg:flex-col max-lg:gap-3.5">
           <div className="flex min-w-0 flex-grow flex-col gap-4.5">
             <PetPhotoHero bizId={bizId} pet={activePet} />
 
@@ -196,7 +217,7 @@ export default function HouseholdDetailPage() {
                 </div>
                 <button
                   type="button"
-                  className="text-[13px] font-medium text-accent"
+                  className="-my-2 text-[13px] font-medium text-accent max-lg:h-11 max-lg:px-3 max-lg:text-[15px]"
                   onClick={() => {
                     setEditingPet(activePet)
                     setPetSection('notes')
@@ -252,7 +273,7 @@ export default function HouseholdDetailPage() {
             </section>
 
             <section className="flex flex-col gap-3.5 rounded-[18px] border border-border bg-white px-5.5 pb-2.5 pt-4.5">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-start max-sm:gap-0.5">
                 <h2 className="m-0 text-[15.5px] font-semibold tracking-tight">Visit history</h2>
                 <span className="text-[12.5px] text-ink-muted">
                   {visitCount} {visitCount === 1 ? 'visit' : 'visits'}
@@ -266,7 +287,7 @@ export default function HouseholdDetailPage() {
                   <Link
                     key={appt.id}
                     to="/calendar"
-                    className="grid grid-cols-[76px_minmax(0,1fr)_70px_90px] items-center gap-3.5 border-t border-border-soft py-2.5 text-[13.5px] no-underline"
+                    className="grid grid-cols-[76px_minmax(0,1fr)_70px_90px] items-center gap-3.5 max-sm:grid-cols-[52px_minmax(0,1fr)_auto_auto] max-sm:gap-2.5 border-t border-border-soft py-2.5 text-[13.5px] no-underline"
                   >
                     <span className="tabular-nums text-ink-dim">{formatDateTime(appt.startAt, timezone).split(' · ')[0]}</span>
                     <span className="truncate text-ink-dim">{appt.status === 'completed' ? 'Done' : statusLabel(appt)}</span>
@@ -288,7 +309,7 @@ export default function HouseholdDetailPage() {
             </section>
           </div>
 
-          <aside className="flex w-[352px] shrink-0 flex-col gap-3.5">
+          <aside className="flex w-[352px] shrink-0 flex-col gap-3.5 max-lg:w-full">
             {nextVisit && (
               <section className="flex flex-col gap-2 rounded-[18px] bg-ink p-5 text-dark-text">
                 <span className="text-[12.5px] text-dark-text/70">Next visit</span>
@@ -309,7 +330,7 @@ export default function HouseholdDetailPage() {
                 </div>
                 <button
                   type="button"
-                  className="text-[13px] font-medium text-accent"
+                  className="-my-2 text-[13px] font-medium text-accent max-lg:h-11 max-lg:px-3 max-lg:text-[15px]"
                   onClick={() => {
                     setEditingPet(activePet)
                     setPetSection('vaccines')

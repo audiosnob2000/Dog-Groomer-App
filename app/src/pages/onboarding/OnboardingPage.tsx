@@ -153,7 +153,7 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-page px-4 py-10">
+    <div className="min-h-screen bg-page px-4 py-10 max-sm:py-6">
       <div className="mx-auto w-full max-w-2xl">
         <div className="mb-6 flex items-center justify-between">
           <div>
@@ -180,7 +180,7 @@ export default function OnboardingPage() {
           ))}
         </ol>
 
-        <div className="rounded-2xl border border-border bg-white p-6 shadow-sm">
+        <div className="rounded-2xl border border-border bg-white p-6 shadow-sm max-sm:p-4">
           {step === 0 && (
             <div className="space-y-4">
               <TextField
@@ -226,7 +226,7 @@ export default function OnboardingPage() {
                 When is the shop open? You can change this later in Settings.
               </p>
               {WEEKDAY_ORDER.map((day) => (
-                <div key={day} className="flex items-center gap-3 rounded-xl border border-border p-3">
+                <div key={day} className="flex items-center gap-3 rounded-xl border border-border p-3 max-sm:flex-wrap max-sm:gap-y-2">
                   <label className="flex w-32 items-center gap-2 text-sm font-medium text-ink">
                     <input
                       type="checkbox"
@@ -237,19 +237,19 @@ export default function OnboardingPage() {
                     {WEEKDAY_LABELS[day]}
                   </label>
                   {hours[day].isOpen ? (
-                    <div className="flex flex-1 items-center gap-2">
+                    <div className="flex flex-1 items-center gap-2 max-sm:basis-full">
                       <input
                         type="time"
                         value={hours[day].opensAt}
                         onChange={(e) => updateHoursDay(day, { opensAt: e.target.value })}
-                        className="rounded-xl border border-border px-2 py-1 text-sm"
+                        className="rounded-xl border border-border px-2 py-1 text-sm max-sm:h-11 max-sm:w-0 max-sm:min-w-0 max-sm:flex-1"
                       />
                       <span className="text-ink-muted">to</span>
                       <input
                         type="time"
                         value={hours[day].closesAt}
                         onChange={(e) => updateHoursDay(day, { closesAt: e.target.value })}
-                        className="rounded-xl border border-border px-2 py-1 text-sm"
+                        className="rounded-xl border border-border px-2 py-1 text-sm max-sm:h-11 max-sm:w-0 max-sm:min-w-0 max-sm:flex-1"
                       />
                     </div>
                   ) : (

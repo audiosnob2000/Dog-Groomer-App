@@ -3,17 +3,19 @@ import { DateTime } from 'luxon'
 import { type FormEvent, useMemo, useState } from 'react'
 import Button from '../../components/ui/Button'
 import DemoSavedNotice from '../../components/ui/DemoSavedNotice'
-import Modal from '../../components/ui/Modal'
+import Modal, { ModalFooter } from '../../components/ui/Modal'
 import { useBusiness } from '../../contexts/BusinessContext'
 import { useDemoMode } from '../../contexts/DemoModeContext'
 import { appointmentsCol, householdsCol, petsCol, servicesCol } from '../../firebase/firestore'
 import { useCollectionData } from '../../hooks/useCollectionData'
+import { useNarrowScreen } from '../../hooks/useNarrowScreen'
 import { simulateDemoSave } from '../../lib/demoSave'
 import { formatMinutes } from '../../lib/datetime'
 import { formatCents } from '../../lib/money'
 import { availableSlotsForDay } from '../../lib/scheduling'
 import { appointmentsOnDay } from '../../lib/visits'
 import ClientPicker from './ClientPicker'
+import DayChoice from './DayChoice'
 
 interface BookingModalProps {
   bizId: string
@@ -26,6 +28,7 @@ interface BookingModalProps {
   /** Prefills who is coming in, e.g. straight after adding a client. */
   initialHouseholdId?: string
   initialPetIds?: string[]
+  onBooked?: (day: DateTime) => void
 }
 
 /** Mounts the form only while open, so the date follows the day the calendar is showing. */
@@ -34,10 +37,11 @@ export default function BookingModal(props: BookingModalProps) {
   return <BookingForm {...props} />
 }
 
-function BookingForm({ bizId, open, onClose, onNewClient, initialDate, initialHouseholdId, initialPetIds }: BookingModalProps) {
+function BookingForm({ bizId, open, onClose, onNewClient, initialDate, initialHouseholdId, initialPetIds, onBooked }: BookingModalProps) {
   const { business } = useBusiness()
   const { isDemoReadOnly } = useDemoMode()
   const timezone = business!.timezone
+  const isPhone = useNarrowScreen('phone')
 
   const { data: households, loading: householdsLoading } = useCollectionData(
     useMemo(() => query(householdsCol(bizId), orderBy('displayName')), [bizId]),
@@ -89,6 +93,11 @@ function BookingForm({ bizId, open, onClose, onNewClient, initialDate, initialHo
       const ids = prev[petId] ?? []
       return { ...prev, [petId]: ids.includes(serviceId) ? ids.filter((s) => s !== serviceId) : [...ids, serviceId] }
     })
+    setSelectedSlot(null)
+  }
+
+  function pickDate(next: string) {
+    setDate(next)
     setSelectedSlot(null)
   }
 
@@ -150,6 +159,7 @@ function BookingForm({ bizId, open, onClose, onNewClient, initialDate, initialHo
         createdAt: Timestamp.now(),
         updatedAt: Timestamp.now(),
       })
+      onBooked?.(start)
       resetAndClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not create this booking.')
@@ -208,7 +218,7 @@ function BookingForm({ bizId, open, onClose, onNewClient, initialDate, initialHo
           />
         </div>
 
-        {totalDurationMin > 0 && (
+        {!isPhone && totalDurationMin > 0 && (
           <div className="rounded-2xl bg-page px-4 py-3 text-sm">
             {visitPets.length > 1 &&
               visitPets.map(({ pet, services: chosen }) => (
@@ -226,21 +236,27 @@ function BookingForm({ bizId, open, onClose, onNewClient, initialDate, initialHo
           </div>
         )}
 
-        <div className="flex flex-col gap-1">
-          <label htmlFor="booking-date" className="text-xs text-ink-muted">
-            Date
-          </label>
-          <input
-            id="booking-date"
-            type="date"
-            value={date}
-            onChange={(e) => {
-              setDate(e.target.value)
-              setSelectedSlot(null)
-            }}
-            className="w-48 rounded-xl border border-border px-3 py-2 text-sm focus:border-accent"
-          />
-        </div>
+        {isPhone ? (
+          petIds.length > 0 && (
+            <div>
+              <h3 className="mb-2 text-sm font-semibold text-ink">When?</h3>
+              <DayChoice date={date} onChange={pickDate} />
+            </div>
+          )
+        ) : (
+          <div className="flex flex-col gap-1">
+            <label htmlFor="booking-date" className="text-xs text-ink-muted">
+              Date
+            </label>
+            <input
+              id="booking-date"
+              type="date"
+              value={date}
+              onChange={(e) => pickDate(e.target.value)}
+              className="w-48 rounded-xl border border-border px-3 py-2 text-sm focus:border-accent"
+            />
+          </div>
+        )}
 
         {totalDurationMin > 0 && !needsServices && (
           <div>
@@ -256,7 +272,7 @@ function BookingForm({ bizId, open, onClose, onNewClient, initialDate, initialHo
                   : `No open times long enough for ${formatMinutes(totalDurationMin)} on this day.`}
               </p>
             ) : (
-              <div className="flex max-h-40 flex-wrap gap-2 overflow-y-auto">
+              <div className="flex flex-wrap gap-2 sm:max-h-40 sm:overflow-y-auto">
                 {slots.map((slot) => {
                   const iso = slot.toISO()!
                   return (
@@ -264,7 +280,7 @@ function BookingForm({ bizId, open, onClose, onNewClient, initialDate, initialHo
                       key={iso}
                       type="button"
                       onClick={() => setSelectedSlot(iso)}
-                      className={`rounded-xl px-3 py-1.5 text-sm ${
+                      className={`rounded-xl px-3 py-1.5 text-sm max-sm:h-11 ${
                         selectedSlot === iso
                           ? 'bg-accent text-white'
                           : 'border border-border text-ink-dim hover:bg-page'
@@ -292,14 +308,22 @@ function BookingForm({ bizId, open, onClose, onNewClient, initialDate, initialHo
         {demoSaved && <DemoSavedNotice />}
         {error && <p className="text-sm text-danger-text">{error}</p>}
 
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={resetAndClose}>
+        <ModalFooter>
+          {isPhone && totalDurationMin > 0 && (
+            <p className="flex w-full justify-between gap-3 text-base font-semibold">
+              <span>Total: {formatMinutes(totalDurationMin)}</span>
+              <span>{formatCents(totalPrice)}</span>
+            </p>
+          )}
+          <Button type="button" variant="ghost" className="max-sm:hidden" onClick={resetAndClose}>
             Cancel
           </Button>
-          <Button type="submit" loading={saving}>
-            Book appointment
+          <Button type="submit" loading={saving} className="max-sm:h-14 max-sm:w-full max-sm:text-lg">
+            {isPhone && selectedSlot
+              ? `Book ${DateTime.fromISO(selectedSlot, { zone: timezone }).toFormat('ccc d, h:mm a')}`
+              : 'Book appointment'}
           </Button>
-        </div>
+        </ModalFooter>
       </form>
     </Modal>
   )

@@ -42,7 +42,7 @@ export default function HouseholdsPage() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="font-serif text-4xl font-normal leading-none tracking-tight">Clients</h1>
         <div className="flex gap-2.5">
-          <Button variant="secondary" onClick={() => setImportOpen(true)}>
+          <Button variant="secondary" className="max-sm:hidden" onClick={() => setImportOpen(true)}>
             Import CSV
           </Button>
           <Button onClick={() => setAddOpen(true)}>+ New client</Button>
@@ -50,7 +50,7 @@ export default function HouseholdsPage() {
         </div>
       </header>
 
-      <label className="flex h-11 w-full max-w-md items-center gap-2.5 rounded-xl border border-border bg-white px-3.5 text-ink-muted">
+      <label className="flex h-11 w-full max-w-md items-center max-lg:max-w-none gap-2.5 rounded-xl border border-border bg-white px-3.5 text-ink-muted">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-3.5-3.5" />
