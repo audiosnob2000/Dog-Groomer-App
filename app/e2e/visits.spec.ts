@@ -31,8 +31,23 @@ test('a dog goes from checked in to paid, and every step can be taken back later
   await press(page, 'Check in')
   await expect(status(page)).toHaveText('Here now')
   await press(page, 'Mark done')
+  await expect(page.getByText(/How did they pay the \$/)).toBeVisible()
   await expect(status(page)).toHaveText('Done, not paid')
-  await page.getByRole('button', { name: /^Mark paid, \$/ }).click()
+
+  // Undoing "done" takes the question away too.
+  await press(page, 'Undo')
+  await expect(status(page)).toHaveText('Here now')
+  await expect(page.getByText(/How did they pay/)).toHaveCount(0)
+
+  // The owner isn't here yet...
+  await press(page, 'Mark done')
+  await press(page, 'Not paid yet')
+  await expect(status(page)).toHaveText('Done, not paid')
+  await expect(page.getByRole('button', { name: /^Mark paid, \$/ })).toBeVisible()
+  await press(page, 'Not done yet? Go back')
+
+  // ...or pays on the spot.
+  await press(page, 'Mark done')
   await press(page, 'Card')
   await expect(page.getByText(/All finished\. Paid \$.* by card\./)).toBeVisible()
 

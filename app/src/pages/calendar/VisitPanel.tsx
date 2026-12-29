@@ -196,6 +196,9 @@ function Visit({ appointmentId, saveChange }: { appointmentId: string; saveChang
     })
   }
 
+  // Undoing "done" also takes back the question about paying.
+  const question = asking === 'pay' && (visit.status !== 'completed' || isPaid) ? null : asking
+
   let step: ReactNode = null
   let goBack: { label: string; run: () => void } | null = null
 
@@ -207,7 +210,18 @@ function Visit({ appointmentId, saveChange }: { appointmentId: string; saveChang
     )
     goBack = { label: 'Bring this visit back', run: bringBack }
   } else if (visit.status === 'checked_in' || visit.status === 'in_progress') {
-    step = <BigButton disabled={saving} onClick={() => change({ status: 'completed' }, `${names}: done`)}>Mark done</BigButton>
+    // Done is saved right away, so it counts even if no one answers how they paid.
+    step = (
+      <BigButton
+        disabled={saving}
+        onClick={() => {
+          change({ status: 'completed' }, `${names}: done`)
+          setAsking('pay')
+        }}
+      >
+        Mark done
+      </BigButton>
+    )
     goBack = {
       label: 'Not here yet? Undo check in',
       run: () => change({ status: notHereYet(visit) }, `${names}: not here yet`),
@@ -281,16 +295,16 @@ function Visit({ appointmentId, saveChange }: { appointmentId: string; saveChang
       {error && <p className="text-sm font-medium text-danger-text">{error}</p>}
 
       <div>
-        {asking === 'pay' && (
-          <Question title={`How did they pay the ${price}?`} onBack={() => setAsking(null)}>
+        {question === 'pay' && (
+          <Question title={`How did they pay the ${price}?`} backLabel="Not paid yet" onBack={() => setAsking(null)}>
             <Chips>
-              <Chip onClick={() => pay('cash')}>Cash</Chip>
-              <Chip onClick={() => pay('card')}>Card</Chip>
-              <Chip onClick={() => pay('other')}>Other</Chip>
+              <Chip disabled={saving} onClick={() => pay('cash')}>Cash</Chip>
+              <Chip disabled={saving} onClick={() => pay('card')}>Card</Chip>
+              <Chip disabled={saving} onClick={() => pay('other')}>Other</Chip>
             </Chips>
           </Question>
         )}
-        {asking === 'cancel' && (
+        {question === 'cancel' && (
           <Question title="What happened?" onBack={() => setAsking(null)}>
             <Chips>
               <Chip onClick={() => change({ status: 'cancelled' }, `${names}: canceled`)}>They canceled</Chip>
@@ -298,7 +312,7 @@ function Visit({ appointmentId, saveChange }: { appointmentId: string; saveChang
             </Chips>
           </Question>
         )}
-        {asking === 'move' && (
+        {question === 'move' && (
           <Question
             title={`Move ${names} to which day?`}
             onBack={() => {
@@ -333,8 +347,8 @@ function Visit({ appointmentId, saveChange }: { appointmentId: string; saveChang
             />
           </Question>
         )}
-        {!asking && step}
-        {!asking && goBack && (
+        {!question && step}
+        {(!question || question === 'pay') && goBack && (
           <button
             type="button"
             disabled={saving}
@@ -503,13 +517,23 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function Question({ title, onBack, children }: { title: string; onBack: () => void; children: ReactNode }) {
+function Question({
+  title,
+  backLabel = 'Go back',
+  onBack,
+  children,
+}: {
+  title: string
+  backLabel?: string
+  onBack: () => void
+  children: ReactNode
+}) {
   return (
     <div className="rounded-2xl bg-page p-4">
       <h3 className="mb-2 mt-0 text-[15px] font-semibold">{title}</h3>
       {children}
       <Button variant="secondary" className="mt-3 w-full" onClick={onBack}>
-        Go back
+        {backLabel}
       </Button>
     </div>
   )
