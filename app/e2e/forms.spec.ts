@@ -45,8 +45,7 @@ test('a new client and pet go on one form, then straight to booking', async ({ p
   await dialog.getByRole('button', { name: 'Save and book a visit' }).click()
 
   await expect(dialog.getByText('New booking')).toBeVisible()
-  await expect(dialog.getByLabel('Client').locator('option:checked')).toHaveText('Jamie Fox')
-  await expect(dialog.getByRole('button', { name: 'Pepper' })).toBeVisible()
+  await expect(dialog.getByTestId('chosen-pet')).toContainText('Pepper · Jamie Fox')
 })
 
 test('editing a pet keeps its warning and vaccine record', async ({ page }) => {

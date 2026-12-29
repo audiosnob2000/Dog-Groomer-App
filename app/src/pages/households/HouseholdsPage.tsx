@@ -3,10 +3,12 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Button from '../../components/ui/Button'
 import HelpHint from '../../components/ui/HelpHint'
+import Highlight from '../../components/ui/Highlight'
 import { useBusiness } from '../../contexts/BusinessContext'
 import { householdsCol, petsCol } from '../../firebase/firestore'
 import { useCollectionData } from '../../hooks/useCollectionData'
 import { avatarColorFor } from '../../lib/avatarColors'
+import { isPhoneMatch, matchesClient } from '../../lib/clientSearch'
 import { formatPhoneForDisplay } from '../../lib/phone'
 import CsvImportModal from './CsvImportModal'
 import NewClientModal from './NewClientModal'
@@ -19,25 +21,21 @@ export default function HouseholdsPage() {
   const { data: households, loading } = useCollectionData(householdsQuery)
   const { data: pets } = useCollectionData(useMemo(() => petsCol(bizId), [bizId]))
 
-  const petCountByHousehold = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const pet of pets) counts.set(pet.householdId, (counts.get(pet.householdId) ?? 0) + 1)
-    return counts
+  const petNamesByHousehold = useMemo(() => {
+    const names = new Map<string, string[]>()
+    for (const pet of pets) names.set(pet.householdId, [...(names.get(pet.householdId) ?? []), pet.name])
+    return names
   }, [pets])
 
   const [search, setSearch] = useState('')
   const [addOpen, setAddOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    if (!q) return households
-    return households.filter(
-      (h) =>
-        h.displayName.toLowerCase().includes(q) ||
-        h.contacts.some((c) => c.name.toLowerCase().includes(q) || c.phoneE164.includes(q)),
-    )
-  }, [households, search])
+  const q = search.trim()
+  const filtered = useMemo(
+    () => households.filter((h) => matchesClient(h, petNamesByHousehold.get(h.id) ?? [], q)),
+    [households, petNamesByHousehold, q],
+  )
 
   return (
     <div className="flex flex-col gap-5">
@@ -60,7 +58,7 @@ export default function HouseholdsPage() {
         <input
           type="search"
           aria-label="Search clients"
-          placeholder="Search by client name or phone…"
+          placeholder="Search by pet, owner or phone"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="min-w-0 flex-grow border-0 bg-transparent text-sm text-ink outline-none"
@@ -79,8 +77,11 @@ export default function HouseholdsPage() {
 
       <ul className="flex flex-col overflow-hidden rounded-[18px] border border-border bg-white">
         {filtered.map((household) => {
-          const primaryContact = household.contacts[0]
-          const petCount = petCountByHousehold.get(household.id) ?? 0
+          // Show whichever contact was searched for, if that's how they were found.
+          const contact =
+            household.contacts.find((c) => isPhoneMatch(c.phoneE164, q) || (q && c.name.toLowerCase().includes(q.toLowerCase()))) ??
+            household.contacts[0]
+          const petNames = petNamesByHousehold.get(household.id) ?? []
           const avatar = avatarColorFor(household.displayName)
           return (
             <li key={household.id} className="border-b border-border-soft last:border-b-0">
@@ -96,16 +97,27 @@ export default function HouseholdsPage() {
                   {household.displayName.charAt(0).toUpperCase()}
                 </span>
                 <div className="min-w-0 flex-grow">
-                  <p className="font-medium text-ink">{household.displayName}</p>
-                  {primaryContact && (
-                    <p className="text-sm text-ink-muted">
-                      {primaryContact.name} · {formatPhoneForDisplay(primaryContact.phoneE164)}
-                    </p>
-                  )}
+                  <p className="font-medium text-ink">
+                    <Highlight text={household.displayName} search={q} />
+                  </p>
+                  <p className="text-sm text-ink-muted">
+                    {petNames.length > 0 ? <Highlight text={petNames.join(', ')} search={q} /> : 'No pets yet'}
+                    {contact && contact.name !== household.displayName && (
+                      <>
+                        {' · '}
+                        <Highlight text={contact.name} search={q} />
+                      </>
+                    )}
+                    {contact && (
+                      <>
+                        {' · '}
+                        <span className={`whitespace-nowrap ${isPhoneMatch(contact.phoneE164, q) ? 'rounded-[3px] bg-warn-soft' : ''}`}>
+                          {formatPhoneForDisplay(contact.phoneE164)}
+                        </span>
+                      </>
+                    )}
+                  </p>
                 </div>
-                <span className="shrink-0 text-sm text-ink-muted">
-                  {petCount} {petCount === 1 ? 'pet' : 'pets'}
-                </span>
               </Link>
             </li>
           )

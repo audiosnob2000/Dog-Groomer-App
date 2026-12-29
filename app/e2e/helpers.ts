@@ -86,8 +86,8 @@ export async function startBooking(page: Page, day: DateTime) {
   await page.getByRole('link', { name: /calendar/i }).first().click()
   await page.getByRole('button', { name: '+ New booking' }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Client').selectOption({ label: 'Priya Nair' })
-  await dialog.getByRole('button', { name: 'Biscuit' }).click()
+  await dialog.getByLabel('Search by pet, owner or phone').fill('bis')
+  await dialog.getByRole('button', { name: 'Biscuit Priya Nair' }).click()
   await dialog.getByRole('checkbox', { name: /Bath & Brush/ }).check()
   await dialog.getByLabel('Date').fill(day.toISODate()!)
   return dialog

@@ -13,6 +13,7 @@ import { formatCents } from '../../lib/money'
 import { endOfWeekSunday, startOfWeekSunday } from '../../lib/week'
 import { isOff, withDemoVisits } from '../../lib/visits'
 import type { Appointment } from '../../types/models'
+import NewClientModal from '../households/NewClientModal'
 import BookingModal from './BookingModal'
 import DayView from './DayView'
 import MonthView from './MonthView'
@@ -64,11 +65,15 @@ export default function CalendarPage() {
   // "Save and book a visit" on a new client arrives here with who to book.
   const location = useLocation()
   const navigate = useNavigate()
-  const [book, setBook] = useState<{ householdId: string; petIds: string[] } | undefined>(location.state?.book)
-  const [bookingOpen, setBookingOpen] = useState(Boolean(book))
+  const [book, setBook] = useState<{ householdId: string; petIds: string[] } | undefined>()
+  const [bookingOpen, setBookingOpen] = useState(false)
+  const [newClientOpen, setNewClientOpen] = useState(false)
   useEffect(() => {
+    if (!location.state?.book) return
+    setBook(location.state.book)
+    setBookingOpen(true)
     // Forget it, so reloading or coming back doesn't open the booking again.
-    if (location.state?.book) navigate(location.pathname, { replace: true, state: null })
+    navigate(location.pathname, { replace: true, state: null })
   }, [location, navigate])
 
   const range = useMemo(() => {
@@ -271,10 +276,15 @@ export default function CalendarPage() {
           setBookingOpen(false)
           setBook(undefined)
         }}
+        onNewClient={() => {
+          setBookingOpen(false)
+          setNewClientOpen(true)
+        }}
         initialHouseholdId={book?.householdId}
         initialPetIds={book?.petIds}
         initialDate={anchor.toJSDate()}
       />
+      <NewClientModal bizId={bizId} open={newClientOpen} onClose={() => setNewClientOpen(false)} />
     </div>
   )
 }

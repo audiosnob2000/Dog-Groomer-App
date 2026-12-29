@@ -12,11 +12,14 @@ import { simulateDemoSave } from '../../lib/demoSave'
 import { formatCents } from '../../lib/money'
 import { availableSlotsForDay } from '../../lib/scheduling'
 import { appointmentsOnDay } from '../../lib/visits'
+import ClientPicker from './ClientPicker'
 
 interface BookingModalProps {
   bizId: string
   open: boolean
   onClose: () => void
+  /** For someone who isn't in the list yet. */
+  onNewClient: () => void
   /** Prefills the date step, e.g. from a clicked calendar day. */
   initialDate?: Date
   /** Prefills who is coming in, e.g. straight after adding a client. */
@@ -30,15 +33,15 @@ export default function BookingModal(props: BookingModalProps) {
   return <BookingForm {...props} />
 }
 
-function BookingForm({ bizId, open, onClose, initialDate, initialHouseholdId, initialPetIds }: BookingModalProps) {
+function BookingForm({ bizId, open, onClose, onNewClient, initialDate, initialHouseholdId, initialPetIds }: BookingModalProps) {
   const { business } = useBusiness()
   const { isDemoReadOnly } = useDemoMode()
   const timezone = business!.timezone
 
-  const { data: households } = useCollectionData(
+  const { data: households, loading: householdsLoading } = useCollectionData(
     useMemo(() => query(householdsCol(bizId), orderBy('displayName')), [bizId]),
   )
-  const { data: allPets } = useCollectionData(useMemo(() => petsCol(bizId), [bizId]))
+  const { data: allPets, loading: petsLoading } = useCollectionData(useMemo(() => petsCol(bizId), [bizId]))
   const { data: services } = useCollectionData(
     useMemo(() => query(servicesCol(bizId), orderBy('name')), [bizId]),
   )
@@ -55,7 +58,6 @@ function BookingForm({ bizId, open, onClose, initialDate, initialHouseholdId, in
   const [demoSaved, setDemoSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const petsForHousehold = allPets.filter((p) => p.householdId === householdId)
   const selectedServices = services.filter((s) => serviceIds.includes(s.id))
   const totalDurationMin = selectedServices.reduce((sum, s) => sum + s.durationMin, 0)
   const totalPrice = selectedServices.reduce((sum, s) => sum + s.price, 0)
@@ -74,10 +76,6 @@ function BookingForm({ bizId, open, onClose, initialDate, initialHouseholdId, in
     if (!business || !day.isValid || totalDurationMin === 0) return []
     return availableSlotsForDay(business, dayAppointments, day, totalDurationMin)
   }, [business, dayAppointments, day, totalDurationMin])
-
-  function togglePet(id: string) {
-    setPetIds((prev) => (prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]))
-  }
 
   function toggleService(id: string) {
     setServiceIds((prev) => (prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]))
@@ -99,8 +97,7 @@ function BookingForm({ bizId, open, onClose, initialDate, initialHouseholdId, in
     e.preventDefault()
     setError(null)
 
-    if (!householdId) return setError('Pick a client.')
-    if (petIds.length === 0) return setError('Pick at least one pet.')
+    if (petIds.length === 0) return setError('Pick who’s coming in.')
     if (serviceIds.length === 0) return setError('Pick at least one service.')
     if (!selectedSlot) return setError('Pick a time slot.')
 
@@ -154,53 +151,20 @@ function BookingForm({ bizId, open, onClose, initialDate, initialHouseholdId, in
   return (
     <Modal open={open} onClose={resetAndClose} title="New booking" wide>
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="flex flex-col gap-1">
-          <label htmlFor="booking-household" className="text-xs text-ink-muted">
-            Client
-          </label>
-          <select
-            id="booking-household"
-            value={householdId}
-            onChange={(e) => {
-              setHouseholdId(e.target.value)
-              setPetIds([])
+        <div>
+          <span className="mb-1 block text-xs text-ink-muted">Who’s coming in?</span>
+          <ClientPicker
+            households={households}
+            pets={allPets}
+            loading={householdsLoading || petsLoading}
+            petIds={petIds}
+            onChange={(nextHouseholdId, nextPetIds) => {
+              setHouseholdId(nextHouseholdId)
+              setPetIds(nextPetIds)
             }}
-            className="rounded-xl border border-border px-3 py-2 text-sm focus:border-accent"
-          >
-            <option value="">Select a client…</option>
-            {households.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.displayName}
-              </option>
-            ))}
-          </select>
+            onNewClient={onNewClient}
+          />
         </div>
-
-        {householdId && (
-          <div>
-            <span className="mb-1 block text-xs text-ink-muted">Pets</span>
-            {petsForHousehold.length === 0 ? (
-              <p className="text-sm text-ink-muted">This client has no pets yet.</p>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {petsForHousehold.map((pet) => (
-                  <button
-                    key={pet.id}
-                    type="button"
-                    onClick={() => togglePet(pet.id)}
-                    className={`rounded-full px-3 py-1 text-sm ${
-                      petIds.includes(pet.id)
-                        ? 'bg-accent text-white'
-                        : 'border border-border text-ink-dim hover:bg-page'
-                    }`}
-                  >
-                    {pet.name}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
 
         <div>
           <span className="mb-1 block text-xs text-ink-muted">Services</span>
