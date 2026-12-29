@@ -3,7 +3,7 @@ import { DateTime } from 'luxon'
 import { db } from '../firebase/config'
 import { appointmentsCol, businessDoc, householdsCol, petsCol, servicesCol } from '../firebase/firestore'
 import type { Business } from '../types/models'
-import { addOpenDays, refreshDemoDates } from './demoDates'
+import { addOpenDays, demoMethod, refreshDemoDates } from './demoDates'
 import { DEMO_APPOINTMENTS, DEMO_HOUSEHOLDS } from './demoSeedData'
 
 // Firestore batches top out at 500 writes; stay comfortably under that.
@@ -127,7 +127,7 @@ export async function resetDemoData(business: Business): Promise<void> {
         ...(appt.confirmedDayOffset !== undefined
           ? { confirmedAt: Timestamp.fromDate(at(appt.confirmedDayOffset, 9, 0).toJSDate()) }
           : {}),
-        payment: { status: appt.paid ? 'paid' : 'unpaid', subtotal },
+        payment: { status: appt.paid ? 'paid' : 'unpaid', subtotal, ...(appt.paid ? { method: demoMethod(petIds.length + appt.hour) } : {}) },
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       })

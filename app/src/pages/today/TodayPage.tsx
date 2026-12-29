@@ -159,7 +159,13 @@ export default function TodayPage() {
             <span className="lg:hidden">Today</span>
           </h1>
           <p className="text-base text-ink-muted lg:hidden">
-            {dogsToday} {dogsToday === 1 ? 'dog' : 'dogs'} · {formatCents(bookedTotal)} booked
+            {dogsToday} {dogsToday === 1 ? 'dog' : 'dogs'} ·{' '}
+            <Link
+              to="/money"
+              className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-[3px]"
+            >
+              {formatCents(bookedTotal)} booked
+            </Link>
             {notPaidYet > 0 && <span className="font-semibold text-danger-text"> · {formatCents(notPaidYet)} not paid</span>}
           </p>
         </div>

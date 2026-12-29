@@ -24,11 +24,23 @@ const NAV_ITEMS = [
   { to: '/households', label: 'Clients', end: false, icon: 'households-full' },
 ]
 
+/** On a phone this opens from the day's money on Today, so the bottom menu isn't crowded. */
+const MONEY = { to: '/money', label: 'Money', end: false, icon: 'money' }
+
 /** A button in the phone's bottom menu. */
 const TAB =
   'flex h-[54px] flex-col items-center justify-center gap-1 rounded-xl text-[13px] font-medium no-underline [&_svg]:h-[22px] [&_svg]:w-[22px]'
 
 function NavIcon({ name }: { name: string }) {
+  if (name === 'money') {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="2.5" y="6" width="19" height="12" rx="2" />
+        <circle cx="12" cy="12" r="2.6" />
+        <path d="M6 12h.01M18 12h.01" />
+      </svg>
+    )
+  }
   if (name === 'calendar-rect') {
     return (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -90,7 +102,7 @@ export default function AppLayout() {
         </div>
 
         <div className="flex flex-col gap-[3px]">
-          {NAV_ITEMS.map((item) => (
+          {[...NAV_ITEMS, MONEY].map((item) => (
             <NavLink
               key={item.to}
               to={item.to}

@@ -8,6 +8,7 @@ import SignupPage from './pages/auth/SignupPage'
 import CalendarPage from './pages/calendar/CalendarPage'
 import HouseholdDetailPage from './pages/households/HouseholdDetailPage'
 import HouseholdsPage from './pages/households/HouseholdsPage'
+import MoneyPage from './pages/money/MoneyPage'
 import OnboardingPage from './pages/onboarding/OnboardingPage'
 import TodayPage from './pages/today/TodayPage'
 import { RedirectIfSignedIn, RequireAuth, RequireBusiness } from './routes/guards'
@@ -57,6 +58,7 @@ export default function App() {
               >
                 <Route index element={<TodayPage />} />
                 <Route path="calendar" element={<CalendarPage />} />
+                <Route path="money" element={<MoneyPage />} />
                 <Route path="households" element={<HouseholdsPage />} />
                 <Route path="households/:householdId" element={<HouseholdDetailPage />} />
               </Route>

@@ -66,6 +66,9 @@ const FILL_DAYS = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, 6, 7, 8, 9]
 const START_TIMES = ['09:00', '11:00', '13:00', '15:00', '14:30', '10:00', '12:00', '08:00', '16:00']
 const dogsWanted = (offset: number) => (offset === 0 ? 5 : offset % 2 === 0 ? 2 : 3)
 
+/** Mostly cards, some cash, so the Money screen has something to show. */
+export const demoMethod = (n: number) => (['card', 'cash', 'card', 'card', 'other', 'cash'] as const)[n % 6]
+
 type NewAppointment = Omit<Appointment, 'id' | 'createdAt' | 'updatedAt'>
 
 /** Extra visits for the demo's own pets, so today, this week and next week all look busy. */
@@ -120,7 +123,11 @@ function extraAppointments(
         status: past ? 'completed' : confirmed ? 'confirmed' : 'booked',
         confirmRequested: confirmed,
         ...(confirmed ? { confirmedAt: Timestamp.fromDate(fit.start.minus({ days: 1 }).toJSDate()) } : {}),
-        payment: { status: past ? 'paid' : 'unpaid', subtotal: fit.service.price },
+        payment: {
+          status: past ? 'paid' : 'unpaid',
+          subtotal: fit.service.price,
+          ...(past ? { method: demoMethod(n) } : {}),
+        },
       })
     }
   }
@@ -155,7 +162,7 @@ export async function refreshDemoDates(bizId: string): Promise<void> {
     const anchor = savedToday(business, saved, today)
 
     let someoneIsHere = false
-    const appointments = saved.map((a) => {
+    const appointments = saved.map((a, i) => {
       const start = toBusinessDateTime(a.startAt, timezone)
       const day = addOpenDays(today, openDaysBetween(anchor, start.startOf('day'), hours), hours)
       const days = Math.round(day.diff(start.startOf('day'), 'days').days)
@@ -170,7 +177,16 @@ export async function refreshDemoDates(bizId: string): Promise<void> {
         startAt: move(a.startAt),
         endAt: move(a.endAt),
         ...(a.confirmedAt ? { confirmedAt: move(a.confirmedAt) } : {}),
-        ...(used ? { status: notHereYet(a), payment: { status: 'unpaid' as const, subtotal: a.payment.subtotal } } : {}),
+        payment: used
+          ? { status: 'unpaid' as const, subtotal: a.payment.subtotal }
+          : a.payment.status === 'paid'
+            ? {
+                ...a.payment,
+                method: a.payment.method ?? demoMethod(i),
+                ...(a.payment.paidAt ? { paidAt: move(a.payment.paidAt) } : {}),
+              }
+            : a.payment,
+        ...(used ? { status: notHereYet(a) } : {}),
       }
     })
     const days = Math.round(today.diff(anchor, 'days').days)

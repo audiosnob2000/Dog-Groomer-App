@@ -29,6 +29,8 @@ const PAID_BY = { cash: ' by cash', card: ' by card', text_to_pay: ' by text', o
 
 interface VisitPanelProps {
   appointmentId: string | null
+  /** Opens straight to how they paid, for a visit that's done but not paid. */
+  startWithPayment?: boolean
   /** Puts the open visit in the page or in a pop-up. */
   frame: (visit: ReactNode) => ReactNode
 }
@@ -37,7 +39,7 @@ interface VisitPanelProps {
  * One appointment, with the buttons to run it: check in, done, paid, move and
  * cancel. Stays mounted with no visit open so Undo outlives closing one.
  */
-export default function VisitPanel({ appointmentId, frame }: VisitPanelProps) {
+export default function VisitPanel({ appointmentId, startWithPayment = false, frame }: VisitPanelProps) {
   const { business } = useBusiness()
   const bizId = business!.id
   const { isDemoReadOnly, demoVisits, changeDemoVisit } = useDemoMode()
@@ -82,7 +84,14 @@ export default function VisitPanel({ appointmentId, frame }: VisitPanelProps) {
 
   return (
     <>
-      {appointmentId && frame(<Visit key={appointmentId} appointmentId={appointmentId} saveChange={saveChange} />)}
+      {appointmentId && frame(
+          <Visit
+            key={appointmentId}
+            appointmentId={appointmentId}
+            startWithPayment={startWithPayment}
+            saveChange={saveChange}
+          />,
+        )}
       {(undo || undoError) && (
         <div
           role="status"
@@ -127,7 +136,15 @@ async function loadDay(dayQuery: Query<Appointment>, day: DateTime, demoVisits: 
 
 const onDay = (day: DateTime) => (a: Appointment) => toBusinessDateTime(a.startAt, day.zoneName!).hasSame(day, 'day')
 
-function Visit({ appointmentId, saveChange }: { appointmentId: string; saveChange: SaveChange }) {
+function Visit({
+  appointmentId,
+  startWithPayment,
+  saveChange,
+}: {
+  appointmentId: string
+  startWithPayment: boolean
+  saveChange: SaveChange
+}) {
   const { business } = useBusiness()
   const bizId = business!.id
   const timezone = business!.timezone
@@ -149,7 +166,7 @@ function Visit({ appointmentId, saveChange }: { appointmentId: string; saveChang
   )
   const { data: services } = useCollectionData(useMemo(() => servicesCol(bizId), [bizId]))
 
-  const [asking, setAsking] = useState<'pay' | 'cancel' | 'move' | null>(null)
+  const [asking, setAsking] = useState<'pay' | 'cancel' | 'move' | null>(startWithPayment ? 'pay' : null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
