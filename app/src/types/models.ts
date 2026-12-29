@@ -89,6 +89,8 @@ export interface Service {
   durationMin: number
   price: number // cents
   isAddOn: boolean
+  /** Taken off the menu in Settings. Kept so past visits still say what was done. */
+  removed?: boolean
   createdAt: Timestamp
 }
 

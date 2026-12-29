@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { useBusiness } from '../../contexts/BusinessContext'
 import { useDemoMode } from '../../contexts/DemoModeContext'
@@ -15,17 +15,19 @@ const ICONS = {
 } as const
 
 // Only nav items whose screen actually exists in this Phase 1 build.
-// PLAN.md's mockup also shows Messages, Payments and Settings — those come
-// with Phase 2 (messaging) and Phase 4 (billing); a nav link that goes
-// nowhere is worse than a shorter sidebar for now.
+// PLAN.md's mockup also shows Messages, which comes with Phase 2; a nav link
+// that goes nowhere is worse than a shorter sidebar for now.
 const NAV_ITEMS = [
   { to: '/', label: 'Today', end: true, icon: ICONS.today },
   { to: '/calendar', label: 'Calendar', end: false, icon: 'calendar-rect' },
   { to: '/households', label: 'Clients', end: false, icon: 'households-full' },
 ]
 
-/** On a phone this opens from the day's money on Today, so the bottom menu isn't crowded. */
-const MONEY = { to: '/money', label: 'Money', end: false, icon: 'money' }
+/** On a phone these open from Today, so the bottom menu isn't crowded. */
+const SIDE_ONLY_ITEMS = [
+  { to: '/money', label: 'Money', end: false, icon: 'money' },
+  { to: '/settings', label: 'Settings', end: false, icon: 'M4 7h8M16.5 7H20M4 17h3.5M12 17h8M14.2 4.8a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zM9.8 14.8a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4z' },
+]
 
 /** A button in the phone's bottom menu. */
 const TAB =
@@ -102,7 +104,7 @@ export default function AppLayout() {
         </div>
 
         <div className="flex flex-col gap-[3px]">
-          {[...NAV_ITEMS, MONEY].map((item) => (
+          {[...NAV_ITEMS, ...SIDE_ONLY_ITEMS].map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -131,7 +133,7 @@ export default function AppLayout() {
             Texting isn't set up yet
           </div>
           <div className="text-xs leading-snug text-ink-muted">
-            Client texting arrives in Phase 2 — see Settings once it's built.
+            Texting your clients is coming later.
           </div>
         </div>
 
@@ -180,6 +182,9 @@ export default function AppLayout() {
             <span className="min-w-0 truncate">
               {business?.name} · {user?.email}
             </span>
+            <Link to="/settings" className="ml-auto flex h-11 shrink-0 items-center px-1 font-medium text-accent">
+              Settings
+            </Link>
             <button type="button" onClick={() => void handleSignOut()} className="h-11 shrink-0 px-1 font-medium text-accent">
               Sign out
             </button>

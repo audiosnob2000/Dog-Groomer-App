@@ -141,7 +141,7 @@ export async function refreshDemoDates(bizId: string): Promise<void> {
     getDocs(petsCol(bizId)),
     getDocs(servicesCol(bizId)),
   ])
-  const services = servicesSnap.docs.map((d) => d.data())
+  const services = servicesSnap.docs.map((d) => d.data()).filter((s) => !s.removed)
 
   // One transaction, so two people opening the demo at once can't move it twice
   // and a dropped connection can't leave it half moved.

@@ -47,9 +47,10 @@ function BookingForm({ bizId, open, onClose, onNewClient, initialDate, initialHo
     useMemo(() => query(householdsCol(bizId), orderBy('displayName')), [bizId]),
   )
   const { data: allPets, loading: petsLoading } = useCollectionData(useMemo(() => petsCol(bizId), [bizId]))
-  const { data: services } = useCollectionData(
+  const { data: allServices } = useCollectionData(
     useMemo(() => query(servicesCol(bizId), orderBy('name')), [bizId]),
   )
+  const services = allServices.filter((s) => !s.removed)
 
   const [householdId, setHouseholdId] = useState(initialHouseholdId ?? '')
   const [petIds, setPetIds] = useState<string[]>(initialPetIds ?? [])

@@ -33,7 +33,7 @@ export default function ResetDemoDataButton() {
 
   if (confirming) {
     return (
-      <div className="flex flex-col gap-1.5 rounded-[14px] border border-border bg-white p-3.5">
+      <div data-unsaved={resetting || undefined} className="flex flex-col gap-1.5 rounded-[14px] border border-border bg-white p-3.5">
         <p className="text-xs text-ink-dim">
           Wipe everything and recreate the standard 5 demo households?
         </p>
