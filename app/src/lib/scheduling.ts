@@ -27,6 +27,10 @@ export function openIntervalForDay(business: Business, date: DateTime): Interval
 
 const ACTIVE_STATUSES = new Set(['booked', 'confirmed', 'checked_in', 'in_progress'])
 
+export function holdsItsTime(appointment: Appointment): boolean {
+  return ACTIVE_STATUSES.has(appointment.status)
+}
+
 /**
  * Every start time (in `slotIncrementMin` steps) on `date` where a booking
  * of `totalDurationMin` fits inside business hours without overlapping an
@@ -47,7 +51,7 @@ export function availableSlotsForDay(
   if (!openInterval || totalDurationMin <= 0) return []
 
   const busy = existingAppointments
-    .filter((a) => a.id !== excludeAppointmentId && ACTIVE_STATUSES.has(a.status))
+    .filter((a) => a.id !== excludeAppointmentId && holdsItsTime(a))
     .map((a) => Interval.fromDateTimes(DateTime.fromJSDate(a.startAt.toDate()), DateTime.fromJSDate(a.endAt.toDate())))
 
   const slots: DateTime[] = []

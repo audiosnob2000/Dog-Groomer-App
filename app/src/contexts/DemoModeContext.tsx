@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useContext, useState } from 'react'
+import type { Appointment } from '../types/models'
 
 const STORAGE_KEY = 'slotted:demoReadOnly'
 
@@ -21,6 +22,13 @@ interface DemoModeContextValue {
   isDemoReadOnly: boolean
   enterReadOnlyDemo: () => void
   exitReadOnlyDemo: () => void
+  /**
+   * Visits this demo visitor has checked in, moved and so on. Kept only in
+   * this browser tab until it reloads, so they can try running a day
+   * without changing the demo for anyone else.
+   */
+  demoVisits: Record<string, Appointment>
+  changeDemoVisit: (appointment: Appointment) => void
 }
 
 const DemoModeContext = createContext<DemoModeContextValue | undefined>(undefined)
@@ -35,6 +43,11 @@ function readInitialFlag(): boolean {
 
 export function DemoModeProvider({ children }: { children: ReactNode }) {
   const [isDemoReadOnly, setIsDemoReadOnly] = useState(readInitialFlag)
+  const [demoVisits, setDemoVisits] = useState<Record<string, Appointment>>({})
+
+  function changeDemoVisit(appointment: Appointment) {
+    setDemoVisits((prev) => ({ ...prev, [appointment.id]: appointment }))
+  }
 
   function enterReadOnlyDemo() {
     try {
@@ -53,10 +66,11 @@ export function DemoModeProvider({ children }: { children: ReactNode }) {
       // ignore
     }
     setIsDemoReadOnly(false)
+    setDemoVisits({})
   }
 
   return (
-    <DemoModeContext.Provider value={{ isDemoReadOnly, enterReadOnlyDemo, exitReadOnlyDemo }}>
+    <DemoModeContext.Provider value={{ isDemoReadOnly, enterReadOnlyDemo, exitReadOnlyDemo, demoVisits, changeDemoVisit }}>
       {children}
     </DemoModeContext.Provider>
   )

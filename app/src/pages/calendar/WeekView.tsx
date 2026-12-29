@@ -1,5 +1,6 @@
 import { DateTime } from 'luxon'
 import AppointmentBlock from './AppointmentBlock'
+import { isOff } from '../../lib/visits'
 import type { Appointment, Business, WeekdayKey } from '../../types/models'
 
 // Sunday-first, to match how the week grid is displayed and queried
@@ -14,6 +15,7 @@ interface WeekViewProps {
   householdName: (householdId: string) => string
   petNames: (appointment: Appointment) => string
   onSelectDay: (date: DateTime) => void
+  onOpen: (appointmentId: string) => void
 }
 
 export default function WeekView({
@@ -23,6 +25,7 @@ export default function WeekView({
   householdName,
   petNames,
   onSelectDay,
+  onOpen,
 }: WeekViewProps) {
   const days = Array.from({ length: 7 }, (_, i) => weekStart.plus({ days: i }))
   const now = DateTime.now().setZone(weekStart.zone)
@@ -36,6 +39,8 @@ export default function WeekView({
         const dayAppointments = appointments
           .filter((a) => DateTime.fromJSDate(a.startAt.toDate(), { zone: weekStart.zone! }).hasSame(day, 'day'))
           .sort((a, b) => a.startAt.toMillis() - b.startAt.toMillis())
+
+        const bookingCount = dayAppointments.filter((a) => !isOff(a)).length
 
         return (
           <div key={day.toISODate()} className="rounded-[14px] border border-border bg-white p-2.5">
@@ -54,7 +59,7 @@ export default function WeekView({
               <span className="flex flex-col">
                 <span className="text-[13px] font-semibold">{day.toFormat('EEE')}</span>
                 <span className="text-[11px] text-ink-muted">
-                  {dayAppointments.length} {dayAppointments.length === 1 ? 'booking' : 'bookings'}
+                  {bookingCount} {bookingCount === 1 ? 'booking' : 'bookings'}
                 </span>
               </span>
             </button>
@@ -68,6 +73,7 @@ export default function WeekView({
                   householdName={householdName(appt.householdId)}
                   petNames={petNames(appt)}
                   compact
+                  onOpen={onOpen}
                 />
               ))}
             </div>

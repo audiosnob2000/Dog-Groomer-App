@@ -8,23 +8,15 @@ import { appointmentsCol, householdDoc, petsCol } from '../../firebase/firestore
 import { useCollectionData } from '../../hooks/useCollectionData'
 import { useDocumentData } from '../../hooks/useDocumentData'
 import { avatarColorFor } from '../../lib/avatarColors'
+import { statusLabel } from '../../lib/appointmentStatus'
 import { formatDate, formatDateTime, vaccineStatus } from '../../lib/datetime'
 import { formatCents } from '../../lib/money'
 import { formatPhoneForDisplay } from '../../lib/phone'
+import { isOff } from '../../lib/visits'
 import HouseholdFormModal from './HouseholdFormModal'
 import PetFormModal from './PetFormModal'
 import type { PetSection } from './petDraft'
 import PetPhotoHero from './PetPhotoHero'
-
-const STATUS_LABELS: Record<string, string> = {
-  booked: 'Awaiting reply',
-  confirmed: 'Confirmed',
-  checked_in: 'Checked in',
-  in_progress: 'In progress',
-  completed: 'Completed',
-  no_show: 'No-show',
-  cancelled: 'Cancelled',
-}
 
 export default function HouseholdDetailPage() {
   const { householdId } = useParams<{ householdId: string }>()
@@ -63,7 +55,7 @@ export default function HouseholdDetailPage() {
   const nextVisit = useMemo(() => {
     const now = Date.now()
     return appointments
-      .filter((a) => a.status !== 'cancelled' && a.status !== 'completed' && a.startAt.toMillis() >= now)
+      .filter((a) => !isOff(a) && a.status !== 'completed' && a.startAt.toMillis() >= now)
       .sort((a, b) => a.startAt.toMillis() - b.startAt.toMillis())[0]
   }, [appointments])
 
@@ -277,16 +269,18 @@ export default function HouseholdDetailPage() {
                     className="grid grid-cols-[76px_minmax(0,1fr)_70px_90px] items-center gap-3.5 border-t border-border-soft py-2.5 text-[13.5px] no-underline"
                   >
                     <span className="tabular-nums text-ink-dim">{formatDateTime(appt.startAt, timezone).split(' · ')[0]}</span>
-                    <span className="truncate text-ink-dim">{STATUS_LABELS[appt.status] ?? appt.status}</span>
+                    <span className="truncate text-ink-dim">{appt.status === 'completed' ? 'Done' : statusLabel(appt)}</span>
                     <span className="text-right tabular-nums">{formatCents(appt.payment.subtotal)}</span>
                     <span className="text-right">
-                      <span
-                        className={`inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium ${
-                          appt.payment.status === 'paid' ? 'bg-accent-soft text-accent-soft-text' : 'bg-danger-soft text-danger-text'
-                        }`}
-                      >
-                        {appt.payment.status === 'paid' ? 'Paid' : 'Unpaid'}
-                      </span>
+                      {!isOff(appt) && (
+                        <span
+                          className={`inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium ${
+                            appt.payment.status === 'paid' ? 'bg-accent-soft text-accent-soft-text' : 'bg-danger-soft text-danger-text'
+                          }`}
+                        >
+                          {appt.payment.status === 'paid' ? 'Paid' : 'Unpaid'}
+                        </span>
+                      )}
                     </span>
                   </Link>
                 ))}
@@ -302,7 +296,7 @@ export default function HouseholdDetailPage() {
                   {formatDateTime(nextVisit.startAt, timezone)}
                 </span>
                 <span className="text-[13px] text-dark-text/70">
-                  {formatCents(nextVisit.payment.subtotal)} · {STATUS_LABELS[nextVisit.status]}
+                  {formatCents(nextVisit.payment.subtotal)} · {statusLabel(nextVisit)}
                 </span>
               </section>
             )}

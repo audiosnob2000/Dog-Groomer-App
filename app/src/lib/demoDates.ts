@@ -4,11 +4,13 @@ import { db } from '../firebase/config'
 import { appointmentsCol, businessDoc, petsCol, servicesCol } from '../firebase/firestore'
 import { WEEKDAY_ORDER, type Appointment, type Business, type Pet, type Service, type Vaccine } from '../types/models'
 import { toBusinessDateTime, vaccineStatus } from './datetime'
+import { notHereYet } from './visits'
 
 /**
  * Keeps the demo account looking current: the first time it's opened each
  * day, everything on its calendar moves forward together, so what was on
- * "today" is on today again. Only dates change. Clients, pets, notes and
+ * "today" is on today again, ready to check in. Only visits and vaccine
+ * dates change. Clients, pets, notes and
  * photos are left alone, and nothing is ever deleted.
  *
  * DEMO ACCOUNT ONLY. Real shops' appointments must never move: callers check
@@ -152,12 +154,24 @@ export async function refreshDemoDates(bizId: string): Promise<void> {
     const savedPets = await readAll(petsSnap.docs.map((d) => d.ref))
     const anchor = savedToday(business, saved, today)
 
+    let someoneIsHere = false
     const appointments = saved.map((a) => {
       const start = toBusinessDateTime(a.startAt, timezone)
       const day = addOpenDays(today, openDaysBetween(anchor, start.startOf('day'), hours), hours)
       const days = Math.round(day.diff(start.startOf('day'), 'days').days)
+      // Whatever was done while showing the demo, today and later start over.
+      // One dog stays checked in, so there's one to show.
+      const staysHere = a.status === 'checked_in' && day.hasSame(today, 'day') && !someoneIsHere
+      if (staysHere) someoneIsHere = true
+      const used = day >= today && !staysHere && a.status !== 'booked' && a.status !== 'confirmed'
       const move = (t: Timestamp) => Timestamp.fromDate(toBusinessDateTime(t, timezone).plus({ days }).toJSDate())
-      return { ...a, startAt: move(a.startAt), endAt: move(a.endAt), ...(a.confirmedAt ? { confirmedAt: move(a.confirmedAt) } : {}) }
+      return {
+        ...a,
+        startAt: move(a.startAt),
+        endAt: move(a.endAt),
+        ...(a.confirmedAt ? { confirmedAt: move(a.confirmedAt) } : {}),
+        ...(used ? { status: notHereYet(a), payment: { status: 'unpaid' as const, subtotal: a.payment.subtotal } } : {}),
+      }
     })
     const days = Math.round(today.diff(anchor, 'days').days)
     const pets = savedPets.map((p) => ({
@@ -177,16 +191,18 @@ export async function refreshDemoDates(bizId: string): Promise<void> {
       }
       if (!statuses.has('expiring')) give('Rabies', 10)
       if (!statuses.has('expired')) give('Bordetella', -5)
-
-      for (const extra of extraAppointments(business, today, appointments, pets, services)) {
-        const ref = doc(appointmentsCol(bizId))
-        tx.set(ref, { id: ref.id, ...extra, createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
-      }
+    }
+    // Adds nothing on a full calendar; tops up days that dogs were moved off of.
+    for (const extra of extraAppointments(business, today, appointments, pets, services)) {
+      const ref = doc(appointmentsCol(bizId))
+      tx.set(ref, { id: ref.id, ...extra, createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
     }
     for (const a of appointments) {
       tx.update(doc(appointmentsCol(bizId), a.id), {
         startAt: a.startAt,
         endAt: a.endAt,
+        status: a.status,
+        payment: a.payment,
         ...(a.confirmedAt ? { confirmedAt: a.confirmedAt } : {}),
       })
     }

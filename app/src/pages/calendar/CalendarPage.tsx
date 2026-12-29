@@ -4,15 +4,19 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import Button from '../../components/ui/Button'
 import HelpHint from '../../components/ui/HelpHint'
+import Modal from '../../components/ui/Modal'
 import { useBusiness } from '../../contexts/BusinessContext'
+import { useDemoMode } from '../../contexts/DemoModeContext'
 import { appointmentsCol, householdsCol, petsCol } from '../../firebase/firestore'
 import { useCollectionData } from '../../hooks/useCollectionData'
 import { formatCents } from '../../lib/money'
 import { endOfWeekSunday, startOfWeekSunday } from '../../lib/week'
+import { isOff, withDemoVisits } from '../../lib/visits'
 import type { Appointment } from '../../types/models'
 import BookingModal from './BookingModal'
 import DayView from './DayView'
 import MonthView from './MonthView'
+import VisitPanel from './VisitPanel'
 import WeekView from './WeekView'
 
 type ViewMode = 'day' | 'week' | 'month'
@@ -35,6 +39,7 @@ function loadStoredView(): ViewMode {
 const LEGEND = [
   { label: 'Confirmed', swatch: 'bg-accent-soft' },
   { label: 'Awaiting reply', swatch: 'bg-warn-soft' },
+  { label: 'Here now', swatch: 'bg-accent' },
   { label: 'Unpaid', swatch: 'bg-danger-soft' },
   { label: 'Done', swatch: 'bg-border-soft' },
 ] as const
@@ -83,7 +88,14 @@ export default function CalendarPage() {
       ),
     [bizId, range.start, range.end],
   )
-  const { data: appointments, loading, error } = useCollectionData(appointmentsQuery)
+  const { demoVisits } = useDemoMode()
+  const { data: saved, loading, error } = useCollectionData(appointmentsQuery)
+  const appointments = withDemoVisits(
+    saved,
+    demoVisits,
+    (a) => a.startAt.toMillis() >= range.start.toMillis() && a.startAt.toMillis() <= range.end.toMillis(),
+  )
+  const [openVisitId, setOpenVisitId] = useState<string | null>(null)
 
   const { data: households } = useCollectionData(useMemo(() => householdsCol(bizId), [bizId]))
   const { data: pets } = useCollectionData(useMemo(() => petsCol(bizId), [bizId]))
@@ -131,7 +143,7 @@ export default function CalendarPage() {
     setView('day')
   }
 
-  const activeAppointments = appointments.filter((a) => a.status !== 'cancelled')
+  const activeAppointments = appointments.filter((a) => !isOff(a))
   const bookedTotal = activeAppointments.reduce((sum, a) => sum + a.payment.subtotal, 0)
 
   const eyebrow =
@@ -220,6 +232,7 @@ export default function CalendarPage() {
           appointments={appointments}
           householdName={householdName}
           petNames={petNames}
+          onOpen={setOpenVisitId}
         />
       )}
       {!loading && view === 'week' && (
@@ -230,6 +243,7 @@ export default function CalendarPage() {
           householdName={householdName}
           petNames={petNames}
           onSelectDay={selectDay}
+          onOpen={setOpenVisitId}
         />
       )}
       {!loading && view === 'month' && (
@@ -240,6 +254,15 @@ export default function CalendarPage() {
           onSelectDay={selectDay}
         />
       )}
+
+      <VisitPanel
+        appointmentId={openVisitId}
+        frame={(visit) => (
+          <Modal open onClose={() => setOpenVisitId(null)} title="Appointment">
+            {visit}
+          </Modal>
+        )}
+      />
 
       <BookingModal
         bizId={bizId}

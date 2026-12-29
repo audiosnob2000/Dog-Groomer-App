@@ -1,16 +1,19 @@
 import { Timestamp, limit, orderBy, query, where } from 'firebase/firestore'
 import { DateTime } from 'luxon'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import HelpHint from '../../components/ui/HelpHint'
 import { useBusiness } from '../../contexts/BusinessContext'
+import { useDemoMode } from '../../contexts/DemoModeContext'
 import { appointmentsCol, householdsCol, petsCol } from '../../firebase/firestore'
 import { useCollectionData } from '../../hooks/useCollectionData'
-import { STATUS_LABELS, statusColorClasses } from '../../lib/appointmentStatus'
+import { statusColorClasses, statusLabel } from '../../lib/appointmentStatus'
 import { avatarColorFor } from '../../lib/avatarColors'
 import { formatTime, vaccineStatus } from '../../lib/datetime'
 import { formatCents } from '../../lib/money'
+import { isOff, withDemoVisits } from '../../lib/visits'
 import type { Appointment, Pet } from '../../types/models'
+import VisitPanel from '../calendar/VisitPanel'
 
 const REBOOK_LOOKBACK_LIMIT = 200
 
@@ -34,7 +37,14 @@ export default function TodayPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [bizId, todayStart.toISODate()],
   )
-  const { data: todayAppointments, loading: apptsLoading } = useCollectionData(todayAppointmentsQuery)
+  const { data: savedToday, loading: apptsLoading } = useCollectionData(todayAppointmentsQuery)
+  const { demoVisits } = useDemoMode()
+  const todayAppointments = withDemoVisits(
+    savedToday,
+    demoVisits,
+    (a) => a.startAt.toMillis() >= todayStart.toMillis() && a.startAt.toMillis() <= todayEnd.toMillis(),
+  )
+  const [openVisitId, setOpenVisitId] = useState<string | null>(null)
 
   // Recent completed appointments, used to work out who's due to rebook.
   const recentCompletedQuery = useMemo(
@@ -47,7 +57,11 @@ export default function TodayPage() {
       ),
     [bizId],
   )
-  const { data: recentCompleted } = useCollectionData(recentCompletedQuery)
+  const { data: savedCompleted } = useCollectionData(recentCompletedQuery)
+  const recentCompleted = useMemo(
+    () => withDemoVisits(savedCompleted, demoVisits, (a) => a.status === 'completed'),
+    [savedCompleted, demoVisits],
+  )
 
   const { data: households } = useCollectionData(useMemo(() => householdsCol(bizId), [bizId]))
   const { data: pets } = useCollectionData(useMemo(() => petsCol(bizId), [bizId]))
@@ -72,10 +86,10 @@ export default function TodayPage() {
     return appointment.petIds.map((id) => petById.get(id)?.name ?? '?').join(', ')
   }
 
-  const activeToday = todayAppointments.filter((a) => a.status !== 'cancelled')
+  const activeToday = todayAppointments.filter((a) => !isOff(a))
   const dogsToday = new Set(activeToday.flatMap((a) => a.petIds)).size
-  const bookedTotal = todayAppointments.reduce((sum, a) => sum + a.payment.subtotal, 0)
-  const unpaidTotal = todayAppointments
+  const bookedTotal = activeToday.reduce((sum, a) => sum + a.payment.subtotal, 0)
+  const unpaidTotal = activeToday
     .filter((a) => a.payment.status !== 'paid')
     .reduce((sum, a) => sum + a.payment.subtotal, 0)
   const unconfirmedToday = todayAppointments.filter(
@@ -165,7 +179,7 @@ export default function TodayPage() {
           <div className="mb-1.5 flex items-center justify-between px-2 pb-1.5">
             <h2 className="m-0 text-[15.5px] font-semibold">Today's schedule</h2>
             <span className="text-[13px] text-ink-muted">
-              {todayAppointments.length} {todayAppointments.length === 1 ? 'appointment' : 'appointments'} · {dogsToday} dogs
+              {activeToday.length} {activeToday.length === 1 ? 'appointment' : 'appointments'} · {dogsToday} {dogsToday === 1 ? 'dog' : 'dogs'}
             </span>
           </div>
 
@@ -183,10 +197,12 @@ export default function TodayPage() {
           {todayAppointments.map((appt) => {
             const avatar = avatarColorFor(petNames(appt) || appt.id)
             return (
-              <Link
+              <button
                 key={appt.id}
-                to={`/households/${appt.householdId}`}
-                className="grid grid-cols-[76px_40px_minmax(110px,1fr)_auto_64px] items-center gap-x-3 border-b border-border-soft px-3.5 py-2.5 no-underline last:border-b-0 hover:bg-page"
+                type="button"
+                aria-pressed={openVisitId === appt.id}
+                onClick={() => setOpenVisitId(appt.id)}
+                className={`grid w-full grid-cols-[76px_40px_minmax(110px,1fr)_auto_64px] items-center gap-x-3 border-b border-border-soft px-3.5 py-2.5 text-left last:border-b-0 hover:bg-page ${openVisitId === appt.id ? 'bg-page' : ''}`}
               >
                 <span className="text-[15px] font-semibold tabular-nums text-ink-dim">
                   {formatTime(appt.startAt, timezone)}
@@ -205,112 +221,133 @@ export default function TodayPage() {
                 <span
                   className={`inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium ${statusColorClasses(appt)}`}
                 >
-                  {STATUS_LABELS[appt.status]}
+                  {statusLabel(appt)}
                 </span>
                 <span className="text-right text-sm font-medium tabular-nums text-ink-dim">
                   {formatCents(appt.payment.subtotal)}
                 </span>
-              </Link>
+              </button>
             )
           })}
         </section>
 
         <aside className="flex w-[372px] shrink-0 flex-col gap-3.5">
-          <section className="flex flex-col gap-3.5 rounded-[18px] border border-border bg-white p-5">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="m-0 text-[15.5px] font-semibold tracking-tight">Needs attention</h2>
-              <span className="text-[12.5px] text-ink-muted">
-                {unconfirmedToday.length + unpaidCompleted.length + expiringVaccinePets.length} items
-              </span>
-            </div>
-            <div className="flex flex-col gap-3">
-              {unconfirmedToday.map((appt) => (
-                <AttentionRow
-                  key={`unconfirmed-${appt.id}`}
-                  to={`/households/${appt.householdId}`}
-                  tone="warn"
-                  title={`${householdName(appt.householdId)} hasn't confirmed`}
-                  detail={`Today at ${formatTime(appt.startAt, timezone)}.`}
-                  action="Text now"
-                />
-              ))}
-              {unpaidCompleted.slice(0, 5).map((appt) => (
-                <AttentionRow
-                  key={`unpaid-${appt.id}`}
-                  to={`/households/${appt.householdId}`}
-                  tone="danger"
-                  title={`${householdName(appt.householdId)} · ${formatCents(appt.payment.subtotal + (appt.payment.tip ?? 0))} unpaid`}
-                  detail="Visit completed, payment still owed."
-                  action="Text a payment link"
-                />
-              ))}
-              {expiringVaccinePets.slice(0, 5).map(({ pet, vaccine, status }) => (
-                <AttentionRow
-                  key={`vax-${pet.id}-${vaccine.type}`}
-                  to={`/households/${pet.householdId}`}
-                  tone="info"
-                  title={`${pet.name}'s ${vaccine.type} vaccine ${status === 'expired' ? 'has expired' : 'expires soon'}`}
-                  detail="Ask the owner for an updated record."
-                />
-              ))}
-              {unconfirmedToday.length === 0 &&
-                unpaidCompleted.length === 0 &&
-                expiringVaccinePets.length === 0 && (
-                  <p className="text-sm text-ink-muted">Nothing needs attention. 🎉</p>
-                )}
-            </div>
-          </section>
-
-          <section className="flex flex-col gap-3.5 rounded-[18px] border border-border bg-white p-5">
-            <h2 className="m-0 text-[15.5px] font-semibold tracking-tight">Due to rebook</h2>
-            {dueToRebook.length === 0 && (
-              <p className="text-sm text-ink-muted">No one's overdue for a rebook.</p>
-            )}
-            <div className="flex flex-col gap-3">
-              {dueToRebook.slice(0, 6).map(({ pet, dueSince }) => {
-                const avatar = avatarColorFor(pet.name)
-                return (
-                  <Link
-                    key={pet.id}
-                    to={`/households/${pet.householdId}`}
-                    className="flex items-center gap-3 no-underline"
+          <VisitPanel
+            appointmentId={openVisitId}
+            frame={(visit) => (
+              <div className="fixed inset-0 z-40 overflow-y-auto bg-page p-4 lg:static lg:z-auto lg:overflow-visible lg:bg-transparent lg:p-0">
+                <section aria-label="Appointment" className="rounded-[18px] border border-border bg-white p-5">
+                  <button
+                    type="button"
+                    onClick={() => setOpenVisitId(null)}
+                    className="-mt-2 mb-1 h-11 text-[15px] font-semibold text-accent"
                   >
-                    <span
-                      aria-hidden="true"
-                      className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full font-serif text-[19px] leading-none"
-                      style={{ background: avatar.bg, color: avatar.text }}
-                    >
-                      {pet.name.charAt(0).toUpperCase()}
-                    </span>
-                    <div className="flex flex-grow flex-col gap-0.5">
-                      <span className="text-sm font-semibold text-ink">
-                        {pet.name} · {householdName(pet.householdId)}
-                      </span>
-                      <span className="text-[12.5px] text-ink-muted">
-                        Due {dueSince.toFormat('MMM d')} · usually every {pet.rebookEveryWeeks} weeks
-                      </span>
-                    </div>
-                  </Link>
-                )
-              })}
-            </div>
-          </section>
+                    ← Back to today
+                  </button>
+                  {visit}
+                </section>
+              </div>
+            )}
+          />
+          {!openVisitId && (
+            <>
+              <section className="flex flex-col gap-3.5 rounded-[18px] border border-border bg-white p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="m-0 text-[15.5px] font-semibold tracking-tight">Needs attention</h2>
+                  <span className="text-[12.5px] text-ink-muted">
+                    {unconfirmedToday.length + unpaidCompleted.length + expiringVaccinePets.length} items
+                  </span>
+                </div>
+                <div className="flex flex-col gap-3">
+                  {unconfirmedToday.map((appt) => (
+                    <AttentionRow
+                      key={`unconfirmed-${appt.id}`}
+                      onOpen={() => setOpenVisitId(appt.id)}
+                      tone="warn"
+                      title={`${householdName(appt.householdId)} hasn't confirmed`}
+                      detail={`Today at ${formatTime(appt.startAt, timezone)}.`}
+                      action="Open visit"
+                    />
+                  ))}
+                  {unpaidCompleted.slice(0, 5).map((appt) => (
+                    <AttentionRow
+                      key={`unpaid-${appt.id}`}
+                      onOpen={() => setOpenVisitId(appt.id)}
+                      tone="danger"
+                      title={`${householdName(appt.householdId)} · ${formatCents(appt.payment.subtotal + (appt.payment.tip ?? 0))} unpaid`}
+                      detail="Visit completed, payment still owed."
+                      action="Mark paid"
+                    />
+                  ))}
+                  {expiringVaccinePets.slice(0, 5).map(({ pet, vaccine, status }) => (
+                    <AttentionRow
+                      key={`vax-${pet.id}-${vaccine.type}`}
+                      to={`/households/${pet.householdId}`}
+                      tone="info"
+                      title={`${pet.name}'s ${vaccine.type} vaccine ${status === 'expired' ? 'has expired' : 'expires soon'}`}
+                      detail="Ask the owner for an updated record."
+                    />
+                  ))}
+                  {unconfirmedToday.length === 0 &&
+                    unpaidCompleted.length === 0 &&
+                    expiringVaccinePets.length === 0 && (
+                      <p className="text-sm text-ink-muted">Nothing needs attention. 🎉</p>
+                    )}
+                </div>
+              </section>
 
-          <section className="flex flex-col gap-2.5 rounded-[18px] bg-ink p-5 text-dark-text">
-            <div className="flex items-center gap-2 text-[12.5px] font-medium text-dark-accent-text">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M13 2 4 14h7l-1 8 9-12h-7z" />
-              </svg>
-              Automatic reminders
-            </div>
-            <div className="font-serif text-2xl leading-[1.15]">
-              Coming in Phase 2 — 24-hour text reminders, sent automatically.
-            </div>
-            <div className="text-[12.5px] leading-relaxed text-dark-text/80">
-              Once client texting is connected, reminders go out 24 hours before each appointment and
-              clients can reply to confirm.
-            </div>
-          </section>
+              <section className="flex flex-col gap-3.5 rounded-[18px] border border-border bg-white p-5">
+                <h2 className="m-0 text-[15.5px] font-semibold tracking-tight">Due to rebook</h2>
+                {dueToRebook.length === 0 && (
+                  <p className="text-sm text-ink-muted">No one's overdue for a rebook.</p>
+                )}
+                <div className="flex flex-col gap-3">
+                  {dueToRebook.slice(0, 6).map(({ pet, dueSince }) => {
+                    const avatar = avatarColorFor(pet.name)
+                    return (
+                      <Link
+                        key={pet.id}
+                        to={`/households/${pet.householdId}`}
+                        className="flex items-center gap-3 no-underline"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full font-serif text-[19px] leading-none"
+                          style={{ background: avatar.bg, color: avatar.text }}
+                        >
+                          {pet.name.charAt(0).toUpperCase()}
+                        </span>
+                        <div className="flex flex-grow flex-col gap-0.5">
+                          <span className="text-sm font-semibold text-ink">
+                            {pet.name} · {householdName(pet.householdId)}
+                          </span>
+                          <span className="text-[12.5px] text-ink-muted">
+                            Due {dueSince.toFormat('MMM d')} · usually every {pet.rebookEveryWeeks} weeks
+                          </span>
+                        </div>
+                      </Link>
+                    )
+                  })}
+                </div>
+              </section>
+
+              <section className="flex flex-col gap-2.5 rounded-[18px] bg-ink p-5 text-dark-text">
+                <div className="flex items-center gap-2 text-[12.5px] font-medium text-dark-accent-text">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M13 2 4 14h7l-1 8 9-12h-7z" />
+                  </svg>
+                  Automatic reminders
+                </div>
+                <div className="font-serif text-2xl leading-[1.15]">
+                  Coming in Phase 2 — 24-hour text reminders, sent automatically.
+                </div>
+                <div className="text-[12.5px] leading-relaxed text-dark-text/80">
+                  Once client texting is connected, reminders go out 24 hours before each appointment and
+                  clients can reply to confirm.
+                </div>
+              </section>
+            </>
+          )}
         </aside>
       </div>
     </div>
@@ -349,19 +386,22 @@ const TONE_ICON_CLASSES: Record<string, string> = {
 
 function AttentionRow({
   to,
+  onOpen,
   tone,
   title,
   detail,
   action,
 }: {
-  to: string
+  /** Where a tap goes: a page, or a visit opened right here. */
+  to?: string
+  onOpen?: () => void
   tone: keyof typeof TONE_ICON_CLASSES
   title: string
   detail: string
   action?: string
 }) {
-  return (
-    <Link to={to} className="flex items-start gap-3 no-underline">
+  const row = (
+    <>
       <span
         aria-hidden="true"
         className={`mt-0.5 flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] ${TONE_ICON_CLASSES[tone]}`}
@@ -376,6 +416,18 @@ function AttentionRow({
         <span className="text-[12.5px] leading-relaxed text-ink-muted">{detail}</span>
         {action && <span className="mt-0.5 text-[13px] font-medium text-accent">{action}</span>}
       </span>
-    </Link>
+    </>
+  )
+  if (to) {
+    return (
+      <Link to={to} className="flex items-start gap-3 no-underline">
+        {row}
+      </Link>
+    )
+  }
+  return (
+    <button type="button" onClick={onOpen} className="flex w-full items-start gap-3 text-left">
+      {row}
+    </button>
   )
 }

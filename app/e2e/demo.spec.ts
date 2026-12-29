@@ -87,6 +87,13 @@ test('the demo always has appointments today, and keeps its details and photos',
     const count = (await list(page, `${shop}/appointments`)).length
     if (visits) expect(count).toBe(visits)
     visits = count
+
+    // Whatever gets pressed while showing the demo is fresh again the next day.
+    await page.getByRole('button', { name: /Bruno/ }).first().click()
+    await page.getByRole('button', { name: 'Cancel visit' }).click()
+    await page.getByRole('button', { name: 'They canceled' }).click()
+    await expect(page.getByText(/appointments · 4 dogs/)).toBeVisible()
+    await page.getByRole('button', { name: 'Back to today' }).click()
   }
 
   const after = (await list(page, `${shop}/pets`)).find((p) => p.name === juniper.name)!

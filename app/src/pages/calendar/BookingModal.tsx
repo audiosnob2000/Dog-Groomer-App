@@ -1,4 +1,4 @@
-import { Timestamp, addDoc, getDocs, orderBy, query, where } from 'firebase/firestore'
+import { Timestamp, addDoc, getDocs, orderBy, query } from 'firebase/firestore'
 import { DateTime } from 'luxon'
 import { type FormEvent, useMemo, useState } from 'react'
 import Button from '../../components/ui/Button'
@@ -11,6 +11,7 @@ import { useCollectionData } from '../../hooks/useCollectionData'
 import { simulateDemoSave } from '../../lib/demoSave'
 import { formatCents } from '../../lib/money'
 import { availableSlotsForDay } from '../../lib/scheduling'
+import { appointmentsOnDay } from '../../lib/visits'
 
 interface BookingModalProps {
   bizId: string
@@ -21,14 +22,6 @@ interface BookingModalProps {
   /** Prefills who is coming in, e.g. straight after adding a client. */
   initialHouseholdId?: string
   initialPetIds?: string[]
-}
-
-function appointmentsOnDay(bizId: string, day: DateTime) {
-  return query(
-    appointmentsCol(bizId),
-    where('startAt', '>=', Timestamp.fromDate(day.startOf('day').toJSDate())),
-    where('startAt', '<=', Timestamp.fromDate(day.endOf('day').toJSDate())),
-  )
 }
 
 /** Mounts the form only while open, so the date follows the day the calendar is showing. */

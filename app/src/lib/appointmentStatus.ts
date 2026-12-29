@@ -1,13 +1,18 @@
 import type { Appointment } from '../types/models'
 
-export const STATUS_LABELS: Record<Appointment['status'], string> = {
+const STATUS_LABELS: Record<Appointment['status'], string> = {
   booked: 'Awaiting reply',
   confirmed: 'Confirmed',
-  checked_in: 'Checked in',
-  in_progress: 'In progress',
-  completed: 'Completed',
-  no_show: 'No-show',
-  cancelled: 'Cancelled',
+  checked_in: 'Here now',
+  in_progress: 'Here now',
+  completed: 'Done',
+  no_show: 'Didn’t show',
+  cancelled: 'Canceled',
+}
+
+export function statusLabel(appointment: Appointment): string {
+  if (appointment.status === 'completed') return appointment.payment.status === 'paid' ? 'Paid' : 'Done, not paid'
+  return STATUS_LABELS[appointment.status]
 }
 
 /**
@@ -29,7 +34,6 @@ export function statusColorClasses(appointment: Appointment): string {
         ? 'bg-danger-soft text-danger-text border-transparent'
         : 'bg-border-soft text-ink-dim border-transparent'
     case 'no_show':
-      return 'bg-danger-soft text-danger-text border-transparent'
     case 'cancelled':
       return 'bg-border-soft text-ink-muted border-transparent line-through'
     default:
