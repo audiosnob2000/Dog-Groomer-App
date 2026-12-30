@@ -140,6 +140,15 @@ export default function MoneyPage() {
             <Split name="Card" visits={card} />
             <Split name="Other" visits={other} />
             {notRecorded.length > 0 && <Split name="Not recorded" visits={notRecorded} />}
+            <div className="flex min-h-[58px] items-center gap-3 border-t border-border-soft bg-accent-soft px-5 py-2 text-accent-soft-text">
+              <div className="flex-grow">
+                <p className="text-base font-semibold">Tips</p>
+                <p className="text-sm">Already counted above</p>
+              </div>
+              <span data-testid="money-Tips" className="text-lg font-semibold tabular-nums">
+                {formatCents(paid.reduce((sum, a) => sum + (a.payment.tip ?? 0), 0))}
+              </span>
+            </div>
           </section>
 
           <Block title={unpaid.length > 0 ? `Still not paid: ${formatCents(total(unpaid))}` : 'Still not paid'}>

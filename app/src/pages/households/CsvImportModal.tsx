@@ -126,7 +126,7 @@ export default function CsvImportModal({ bizId, open, onClose }: CsvImportModalP
   }
 
   return (
-    <Modal open={open} onClose={handleClose} title="Import client list from CSV" wide>
+    <Modal open={open} onClose={handleClose} title="Import client list from CSV" wide saving={importing}>
       <div className="space-y-4">
         <p className="text-sm text-ink-muted">
           Switching from another system? Export your client list as a CSV with columns like{' '}

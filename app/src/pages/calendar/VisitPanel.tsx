@@ -19,6 +19,7 @@ import { availableSlotsForDay, holdsItsTime, nextOpenDays } from '../../lib/sche
 import { appointmentsOnDay, isOff, notHereYet, withDemoVisits } from '../../lib/visits'
 import type { Appointment, Pet } from '../../types/models'
 import DayChoice from './DayChoice'
+import PayQuestion from './PayQuestion'
 import RemindButton from './RemindButton'
 
 type SaveChange = (appointment: Appointment, change: VisitChange, message: string) => Promise<void>
@@ -173,6 +174,7 @@ function Visit({
   const pets = visit.petIds.flatMap((id) => householdPets.find((p) => p.id === id) ?? [])
   const names = pets.map((p) => p.name).join(' and ') || 'This visit'
   const price = formatCents(visit.payment.subtotal)
+  const tip = visit.payment.tip ?? 0
   const namesOf = (lines: Appointment['services']) =>
     lines.flatMap((s) => services.find((x) => x.id === s.id)?.name ?? []).join(', ')
   const eachPetsServices = pets.length > 1 && visit.services.some((s) => s.petId)
@@ -244,14 +246,15 @@ function Visit({
   } else if (visit.status === 'completed' && isPaid) {
     step = (
       <p className="rounded-2xl bg-accent-soft p-3.5 text-center font-semibold text-accent-soft-text">
-        All finished. Paid {price}
-        {visit.payment.method ? PAID_BY[visit.payment.method] : ''}.
+        All finished. Paid {formatCents(visit.payment.subtotal + tip)}
+        {visit.payment.method ? PAID_BY[visit.payment.method] : ''}
+        {tip > 0 && `, including a ${formatCents(tip)} tip`}.
       </p>
     )
     goBack = {
       label: 'Not paid? Go back',
       run: () => {
-        const { method: _method, paidAt: _paidAt, ...payment } = visit.payment
+        const { method: _method, paidAt: _paidAt, tip: _tip, ...payment } = visit.payment
         change({ payment: { ...payment, status: 'unpaid' } }, `${names}: not paid yet`)
       },
     }
@@ -304,8 +307,11 @@ function Visit({
     }
   }
 
-  const pay = (method: 'cash' | 'card' | 'other') =>
-    change({ payment: { ...visit.payment, status: 'paid', method, paidAt: Timestamp.now() } }, `${names}: paid`)
+  const pay = (method: 'cash' | 'card' | 'other', tip: number) =>
+    change(
+      { payment: { ...visit.payment, status: 'paid', method, paidAt: Timestamp.now(), ...(tip > 0 ? { tip } : {}) } },
+      `${names}: paid`,
+    )
 
   return (
     <div className="flex flex-col gap-4 text-[15px]">
@@ -339,12 +345,8 @@ function Visit({
 
       <div>
         {question === 'pay' && (
-          <Question title={`How did they pay the ${price}?`} backLabel="Not paid yet" onBack={() => setAsking(null)}>
-            <Chips>
-              <Chip disabled={saving} onClick={() => pay('cash')}>Cash</Chip>
-              <Chip disabled={saving} onClick={() => pay('card')}>Card</Chip>
-              <Chip disabled={saving} onClick={() => pay('other')}>Other</Chip>
-            </Chips>
+          <Question backLabel="Not paid yet" onBack={() => setAsking(null)}>
+            <PayQuestion price={visit.payment.subtotal} disabled={saving} onPay={pay} />
           </Question>
         )}
         {question === 'cancel' && (
@@ -569,14 +571,14 @@ function Question({
   onBack,
   children,
 }: {
-  title: string
+  title?: string
   backLabel?: string
   onBack: () => void
   children: ReactNode
 }) {
   return (
     <div className="rounded-2xl bg-page p-4">
-      <h3 className="mb-2 mt-0 text-[15px] font-semibold">{title}</h3>
+      {title && <h3 className="mb-2 mt-0 text-[15px] font-semibold">{title}</h3>}
       {children}
       <Button variant="secondary" className="mt-3 w-full" onClick={onBack}>
         {backLabel}

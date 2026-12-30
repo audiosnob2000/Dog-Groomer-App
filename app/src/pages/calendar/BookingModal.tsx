@@ -3,10 +3,11 @@ import { DateTime } from 'luxon'
 import { type FormEvent, useMemo, useState } from 'react'
 import Button from '../../components/ui/Button'
 import DemoSavedNotice from '../../components/ui/DemoSavedNotice'
-import Modal, { ModalFooter } from '../../components/ui/Modal'
+import Modal, { CancelButton, ModalFooter } from '../../components/ui/Modal'
 import { useBusiness } from '../../contexts/BusinessContext'
 import { useDemoMode } from '../../contexts/DemoModeContext'
 import { appointmentsCol, householdsCol, petsCol, servicesCol } from '../../firebase/firestore'
+import { useChanged } from '../../hooks/useChanged'
 import { useCollectionData } from '../../hooks/useCollectionData'
 import { useNarrowScreen } from '../../hooks/useNarrowScreen'
 import { simulateDemoSave } from '../../lib/demoSave'
@@ -63,6 +64,8 @@ function BookingForm({ bizId, open, onClose, onNewClient, initialDate, initialHo
   const [saving, setSaving] = useState(false)
   const [demoSaved, setDemoSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const changed = useChanged([petIds, serviceIdsByPet, date, selectedSlot, confirmRequested])
 
   // Each pet has its own services, done one pet after another.
   const visitPets = petIds.flatMap((id) => {
@@ -170,7 +173,7 @@ function BookingForm({ bizId, open, onClose, onNewClient, initialDate, initialHo
   }
 
   return (
-    <Modal open={open} onClose={resetAndClose} title="New booking" wide>
+    <Modal open={open} onClose={resetAndClose} title="New booking" wide changed={changed} saving={saving}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <span className="mb-1 block text-xs text-ink-muted">Who’s coming in?</span>
@@ -316,9 +319,7 @@ function BookingForm({ bizId, open, onClose, onNewClient, initialDate, initialHo
               <span>{formatCents(totalPrice)}</span>
             </p>
           )}
-          <Button type="button" variant="ghost" className="max-sm:hidden" onClick={resetAndClose}>
-            Cancel
-          </Button>
+          <CancelButton />
           <Button type="submit" loading={saving} className="max-sm:h-14 max-sm:w-full max-sm:text-lg">
             {isPhone && selectedSlot
               ? `Book ${DateTime.fromISO(selectedSlot, { zone: timezone }).toFormat('ccc d, h:mm a')}`

@@ -3,12 +3,13 @@ import { type FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Button from '../../components/ui/Button'
 import DemoSavedNotice from '../../components/ui/DemoSavedNotice'
-import Modal, { ModalFooter } from '../../components/ui/Modal'
+import Modal, { CancelButton, ModalFooter } from '../../components/ui/Modal'
 import TextField from '../../components/ui/TextField'
 import { useBusiness } from '../../contexts/BusinessContext'
 import { useDemoMode } from '../../contexts/DemoModeContext'
 import { db } from '../../firebase/config'
 import { householdsCol, petsCol } from '../../firebase/firestore'
+import { useChanged } from '../../hooks/useChanged'
 import { simulateDemoSave } from '../../lib/demoSave'
 import { normalizeUsPhoneE164 } from '../../lib/phone'
 import type { Contact } from '../../types/models'
@@ -41,6 +42,16 @@ function NewClientForm({ bizId, open, onClose }: NewClientModalProps) {
   const [saving, setSaving] = useState(false)
   const [demoSaved, setDemoSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const changed = useChanged([
+    owner,
+    phone,
+    textsOk,
+    email ?? '',
+    second?.name ?? '',
+    second?.phone ?? '',
+    pets.filter((p) => !isBlankPet(p)).map((p) => ({ ...p, section: null })),
+  ])
 
   async function save(thenBook: boolean) {
     setError(null)
@@ -112,7 +123,7 @@ function NewClientForm({ bizId, open, onClose }: NewClientModalProps) {
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="New client" wide>
+    <Modal open={open} onClose={onClose} title="New client" wide changed={changed} saving={saving}>
       <form
         onSubmit={(e: FormEvent) => {
           e.preventDefault()
@@ -179,9 +190,7 @@ function NewClientForm({ bizId, open, onClose }: NewClientModalProps) {
         )}
 
         <ModalFooter>
-          <Button type="button" variant="ghost" className="max-sm:hidden" onClick={onClose}>
-            Cancel
-          </Button>
+          <CancelButton />
           <Button type="button" variant="secondary" className="max-sm:flex-grow" disabled={saving} onClick={() => void save(true)}>
             Save and book a visit
           </Button>

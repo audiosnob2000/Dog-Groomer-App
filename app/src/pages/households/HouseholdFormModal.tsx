@@ -2,10 +2,11 @@ import { Timestamp, deleteField, doc, serverTimestamp, updateDoc } from 'firebas
 import { type FormEvent, useState } from 'react'
 import Button from '../../components/ui/Button'
 import DemoSavedNotice from '../../components/ui/DemoSavedNotice'
-import Modal, { ModalFooter } from '../../components/ui/Modal'
+import Modal, { CancelButton, ModalFooter } from '../../components/ui/Modal'
 import TextField from '../../components/ui/TextField'
 import { useDemoMode } from '../../contexts/DemoModeContext'
 import { householdsCol } from '../../firebase/firestore'
+import { useChanged } from '../../hooks/useChanged'
 import { simulateDemoSave } from '../../lib/demoSave'
 import { normalizeUsPhoneE164 } from '../../lib/phone'
 import type { Contact, Household } from '../../types/models'
@@ -61,6 +62,8 @@ function HouseholdForm({
   const [saving, setSaving] = useState(false)
   const [demoSaved, setDemoSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const changed = useChanged([displayName, notes, contacts])
 
   function resetAndClose() {
     setDisplayName('')
@@ -129,7 +132,7 @@ function HouseholdForm({
   }
 
   return (
-    <Modal open={open} onClose={resetAndClose} title="Edit client" wide>
+    <Modal open={open} onClose={resetAndClose} title="Edit client" wide changed={changed} saving={saving}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <TextField
           label="Client name"
@@ -211,9 +214,7 @@ function HouseholdForm({
         {error && <p className="text-sm text-danger-text">{error}</p>}
 
         <ModalFooter>
-          <Button type="button" variant="ghost" className="max-sm:hidden" onClick={resetAndClose}>
-            Cancel
-          </Button>
+          <CancelButton />
           <Button type="submit" className="max-sm:flex-grow" loading={saving}>
             Save changes
           </Button>

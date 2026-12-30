@@ -83,6 +83,7 @@ async function visitRows({ id: bizId, timezone }: Business) {
           })
           .join(', '),
         Price: centsToDollarsInput(a.payment.subtotal),
+        Tip: paid && a.payment.tip ? centsToDollarsInput(a.payment.tip) : '',
         Status: statusLabel(a),
         Paid: paid ? 'Yes' : 'No',
         'Paid by': paid && a.payment.method ? PAID_BY[a.payment.method] : '',

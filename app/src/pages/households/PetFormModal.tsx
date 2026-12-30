@@ -2,10 +2,11 @@ import { addDoc, deleteField, doc, serverTimestamp, updateDoc } from 'firebase/f
 import { type FormEvent, useState } from 'react'
 import Button from '../../components/ui/Button'
 import DemoSavedNotice from '../../components/ui/DemoSavedNotice'
-import Modal, { ModalFooter } from '../../components/ui/Modal'
+import Modal, { CancelButton, ModalFooter } from '../../components/ui/Modal'
 import { useBusiness } from '../../contexts/BusinessContext'
 import { useDemoMode } from '../../contexts/DemoModeContext'
 import { petsCol } from '../../firebase/firestore'
+import { useChanged } from '../../hooks/useChanged'
 import { simulateDemoSave } from '../../lib/demoSave'
 import type { Pet } from '../../types/models'
 import PetFields from './PetFields'
@@ -47,6 +48,8 @@ function PetForm({
   const [saving, setSaving] = useState(false)
   const [demoSaved, setDemoSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const changed = useChanged({ ...draft, section: null, ownFlag: draft.ownFlag ?? '' })
 
   async function save(another: boolean) {
     const problem = petProblem(draft)
@@ -95,7 +98,7 @@ function PetForm({
   const title = isEditing ? `Edit ${pet?.name}` : ownerName ? `Add a pet for ${ownerName}` : 'Add a pet'
 
   return (
-    <Modal open={open} onClose={onClose} title={title} wide>
+    <Modal open={open} onClose={onClose} title={title} wide changed={changed} saving={saving}>
       <form
         onSubmit={(e: FormEvent) => {
           e.preventDefault()
@@ -114,9 +117,7 @@ function PetForm({
         )}
 
         <ModalFooter>
-          <Button type="button" variant="ghost" className="max-sm:hidden" onClick={onClose}>
-            Cancel
-          </Button>
+          <CancelButton />
           {!isEditing && (
             <Button type="button" variant="secondary" className="max-sm:flex-grow" disabled={saving} onClick={() => void save(true)}>
               Save and add another
