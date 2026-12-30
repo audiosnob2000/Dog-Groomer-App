@@ -31,7 +31,8 @@ test('a dog goes from checked in to paid, and every step can be taken back later
   await press(page, 'Check in')
   await expect(status(page)).toHaveText('Here now')
   await press(page, 'Mark done')
-  await expect(page.getByText(/How did they pay the \$/)).toBeVisible()
+  await expect(page.getByText('How did they pay?')).toBeVisible()
+  await expect(page.getByTestId('pay-total')).toHaveText('$35.00')
   await expect(status(page)).toHaveText('Done, not paid')
 
   // Undoing "done" takes the question away too.

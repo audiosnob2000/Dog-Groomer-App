@@ -77,11 +77,12 @@ test('changing hours and services changes what can be booked, and leaves past vi
   await expect(dialog.getByRole('button', { name: '11:30 AM', exact: true })).toBeVisible()
   await expect(dialog.getByRole('button', { name: '11:45 AM', exact: true })).toBeHidden()
   await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Throw away' }).click()
 
   // The old visit still says what it was for, at the old price.
   await page.getByRole('link', { name: 'Settings' }).click()
   const visits = await download(page, 'Visits and payments')
-  expect(visits.text).toContain(`${day.toISODate()},10:00 AM,10:45 AM,Priya Nair,Biscuit,Bath & Brush,35.00,Booked,No`)
+  expect(visits.text).toContain(`${day.toISODate()},10:00 AM,10:45 AM,Priya Nair,Biscuit,Bath & Brush,35.00,,Booked,No`)
 })
 
 test('the client spreadsheet has everything, and another shop can import it', async ({ page }) => {
